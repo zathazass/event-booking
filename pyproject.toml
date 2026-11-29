@@ -17,6 +17,7 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.13",
     "mypy>=1.18",
+    "pre-commit>=4.0",
 ]
 
 [tool.setuptools.packages.find]
