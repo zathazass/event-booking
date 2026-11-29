@@ -8,6 +8,7 @@ from tests.support.data import (
     EVENT_SALES_OPEN,
     EVENT_STARTS_AT,
     EVENT_VENUE,
+    SEAT_LABELS,
 )
 
 
@@ -15,8 +16,9 @@ from tests.support.data import (
 def event() -> dict[str, Any]:
     return {
         "name": EVENT_NAME,
-        "place": EVENT_VENUE,
-        "date": EVENT_STARTS_AT,
+        "venue": EVENT_VENUE,
+        "starts_at": EVENT_STARTS_AT,
+        "seats": SEAT_LABELS,
     }
 
 
