@@ -1,6 +1,5 @@
 from collections.abc import Callable, Iterable
 from datetime import datetime
-from typing import Any
 
 import pytest
 
@@ -13,16 +12,6 @@ from tests.support.data import (
     EVENT_VENUE,
     SEAT_LABELS,
 )
-
-
-@pytest.fixture
-def event_data() -> dict[str, Any]:
-    return {
-        "name": EVENT_NAME,
-        "venue": EVENT_VENUE,
-        "starts_at": EVENT_STARTS_AT,
-        "seats": SEAT_LABELS,
-    }
 
 
 @pytest.fixture
