@@ -28,18 +28,21 @@ class Event:
     def __init__(
         self, name: str, starts_at: datetime, venue: str, seats: list[Seat]
     ) -> None:
-        self.check_required_values(name, starts_at)
+        self._validate(name, starts_at)
         self.name = name
         self.starts_at = starts_at
         self.venue = venue
         self.check_duplicate_seats(seats)
         self.seats = seats
 
-    def check_required_values(self, name: str, starts_at: datetime) -> None:
-        if not name:
+    @staticmethod
+    def _validate(name: str, starts_at: datetime | None) -> None:
+        if not name or not name.strip():
             raise ValueError("name is required")
         if starts_at is None:
             raise ValueError("starts_at is required and should be datetime")
+        if starts_at.tzinfo is None:
+            raise ValueError("starts_at must be timezone-aware")
 
     def check_duplicate_seats(self, seats: list[Seat]) -> None:
         seen: set[str] = set()

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import pytest
 
 from event_booking.event import DuplicateSeatError, Event, SeatNotFoundError
@@ -26,9 +28,21 @@ def test_t1_4_find_missing_seat_raises(event: Event) -> None:
         event.find_seat("Q3")
 
 
-def test_t1_5_event_requires_name_and_start(make_event: EventFactory) -> None:
+def test_t1_5_empty_name_rejected(make_event: EventFactory) -> None:
     with pytest.raises(ValueError, match="name"):
         make_event(name="")
 
+
+def test_t1_5_blank_name_rejected(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="name"):
+        make_event(name="   ")
+
+
+def test_t1_5_missing_start_rejected(make_event: EventFactory) -> None:
     with pytest.raises(ValueError, match="starts_at"):
         make_event(starts_at=None)
+
+
+def test_t1_5_naive_start_rejected(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        make_event(starts_at=datetime(2026, 12, 1, 10, 0))
