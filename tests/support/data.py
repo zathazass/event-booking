@@ -1,0 +1,19 @@
+from datetime import datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+IST = ZoneInfo("Asia/Kolkata")
+
+EVENT_NAME = "Jazz Night"
+EVENT_VENUE = "Riverside Hall, Chennai"
+EVENT_STARTS_AT = datetime(2026, 12, 31, 20, 0, tzinfo=IST)
+EVENT_SALES_OPEN = datetime(2026, 12, 1, 10, 0, tzinfo=IST)
+EVENT_SALES_CLOSE = datetime(2026, 12, 31, 20, 0, tzinfo=IST)
+
+SEAT_LABELS: list[str] = [f"A{n}" for n in range(1, 11)]
+VIP_SEAT_LABELS = SEAT_LABELS[:2]
+REGULAR_SEAT_LABELS = SEAT_LABELS[2:]
+
+VIP_PRICE = Decimal("2000")
+REGLAR_PRICE = Decimal("1000")
+BOOKING_FEE = Decimal("50")
