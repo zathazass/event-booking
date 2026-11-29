@@ -10,6 +10,10 @@ class DuplicateSeatError(Exception):
     pass
 
 
+class SeatNotFoundError(Exception):
+    pass
+
+
 class Seat:
     def __init__(self, label: str) -> None:
         self.label = label
@@ -18,6 +22,11 @@ class Seat:
     @property
     def is_free(self) -> bool:
         return self._status == SeatStatus.FREE
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Seat):
+            return NotImplemented
+        return self.label == other.label
 
 
 class Event:
@@ -36,3 +45,9 @@ class Event:
             if seat.label in seen:
                 raise DuplicateSeatError(f"seat {seat.label} is duplicated")
             seen.add(seat.label)
+
+    def find_seat(self, label: str) -> Seat:
+        for seat in self.seats:
+            if seat.label == label:
+                return seat
+        raise SeatNotFoundError(f"seat {label} not found")

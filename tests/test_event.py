@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from event_booking.event import DuplicateSeatError, Event, Seat
+from event_booking.event import DuplicateSeatError, Event, Seat, SeatNotFoundError
 
 
 def test_t1_1_new_event_has_10_seats(event: dict[str, Any]) -> None:
@@ -36,3 +36,17 @@ def test_t1_3_duplicate_seat_label_rejected(event: dict[str, Any]) -> None:
             venue=event["venue"],
             seats=seats,
         )
+
+
+def test_t1_4_find_seat_by_label(event: dict[str, Any]) -> None:
+    seats = [Seat(label) for label in event["seats"]]
+    e = Event(
+        event["name"],
+        starts_at=event["starts_at"],
+        venue=event["venue"],
+        seats=seats,
+    )
+    assert e.find_seat("A3") == Seat("A3")
+
+    with pytest.raises(SeatNotFoundError, match="Q3"):
+        e.find_seat("Q3")
