@@ -38,7 +38,7 @@ def test_t1_3_duplicate_seat_label_rejected(event: dict[str, Any]) -> None:
         )
 
 
-def test_t1_4_find_seat_by_label(event: dict[str, Any]) -> None:
+def test_t1_4_find_existing_seat(event: dict[str, Any]) -> None:
     seats = [Seat(label) for label in event["seats"]]
     e = Event(
         event["name"],
@@ -46,7 +46,17 @@ def test_t1_4_find_seat_by_label(event: dict[str, Any]) -> None:
         venue=event["venue"],
         seats=seats,
     )
-    assert e.find_seat("A3") == Seat("A3")
+    assert e.find_seat("A3").label == "A3"
+
+
+def test_t1_4_find_missing_seat_raises(event: dict[str, Any]) -> None:
+    seats = [Seat(label) for label in event["seats"]]
+    e = Event(
+        event["name"],
+        starts_at=event["starts_at"],
+        venue=event["venue"],
+        seats=seats,
+    )
 
     with pytest.raises(SeatNotFoundError, match="Q3"):
         e.find_seat("Q3")

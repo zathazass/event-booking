@@ -23,11 +23,6 @@ class Seat:
     def is_free(self) -> bool:
         return self._status == SeatStatus.FREE
 
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Seat):
-            return NotImplemented
-        return self.label == other.label
-
 
 class Event:
     def __init__(
