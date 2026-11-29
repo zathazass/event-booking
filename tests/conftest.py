@@ -1,7 +1,10 @@
+from collections.abc import Callable, Iterable
+from datetime import datetime
 from typing import Any
 
 import pytest
 
+from event_booking.event import Event, Seat
 from tests.support.clock import FakeClock
 from tests.support.data import (
     EVENT_NAME,
@@ -13,7 +16,7 @@ from tests.support.data import (
 
 
 @pytest.fixture
-def event() -> dict[str, Any]:
+def event_data() -> dict[str, Any]:
     return {
         "name": EVENT_NAME,
         "venue": EVENT_VENUE,
@@ -25,3 +28,29 @@ def event() -> dict[str, Any]:
 @pytest.fixture
 def clock() -> FakeClock:
     return FakeClock(EVENT_SALES_OPEN)
+
+
+EventFactory = Callable[..., Event]
+
+
+@pytest.fixture
+def make_event() -> EventFactory:
+    def _make_event(
+        name: str = EVENT_NAME,
+        venue: str = EVENT_VENUE,
+        starts_at: datetime = EVENT_STARTS_AT,
+        seat_labels: Iterable[str] = SEAT_LABELS,
+    ) -> Event:
+        return Event(
+            name,
+            starts_at=starts_at,
+            venue=venue,
+            seats=[Seat(label) for label in seat_labels],
+        )
+
+    return _make_event
+
+
+@pytest.fixture
+def event(make_event: EventFactory) -> Event:
+    return make_event()
