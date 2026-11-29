@@ -24,3 +24,11 @@ def test_t1_4_find_existing_seat(event: Event) -> None:
 def test_t1_4_find_missing_seat_raises(event: Event) -> None:
     with pytest.raises(SeatNotFoundError, match="Q3"):
         event.find_seat("Q3")
+
+
+def test_t1_5_event_requires_name_and_start(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="name"):
+        make_event(name="")
+
+    with pytest.raises(ValueError, match="starts_at"):
+        make_event(starts_at=None)
