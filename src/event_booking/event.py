@@ -6,6 +6,10 @@ class SeatStatus(Enum):
     FREE = "free"
 
 
+class DuplicateSeatError(Exception):
+    pass
+
+
 class Seat:
     def __init__(self, label: str) -> None:
         self.label = label
@@ -23,4 +27,12 @@ class Event:
         self.name = name
         self.starts_at = starts_at
         self.venue = venue
+        self.check_duplicate_seats(seats)
         self.seats = seats
+
+    def check_duplicate_seats(self, seats: list[Seat]) -> None:
+        seen: set[str] = set()
+        for seat in seats:
+            if seat.label in seen:
+                raise DuplicateSeatError(f"seat {seat.label} is duplicated")
+            seen.add(seat.label)

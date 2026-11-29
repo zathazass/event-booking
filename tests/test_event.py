@@ -1,6 +1,8 @@
 from typing import Any
 
-from event_booking.event import Event, Seat
+import pytest
+
+from event_booking.event import DuplicateSeatError, Event, Seat
 
 
 def test_t1_1_new_event_has_10_seats(event: dict[str, Any]) -> None:
@@ -23,3 +25,14 @@ def test_t1_2_all_seats_start_free(event: dict[str, Any]) -> None:
         seats=seats,
     )
     assert all(seat.is_free for seat in e.seats)
+
+
+def test_t1_3_duplicate_seat_label_rejected(event: dict[str, Any]) -> None:
+    seats = [Seat("A1"), Seat("A1")]
+    with pytest.raises(DuplicateSeatError, match="A1"):
+        Event(
+            event["name"],
+            starts_at=event["starts_at"],
+            venue=event["venue"],
+            seats=seats,
+        )
