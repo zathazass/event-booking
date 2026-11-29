@@ -2,7 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from event_booking.event import DuplicateSeatError, Event, SeatNotFoundError
+from event_booking.errors import DuplicateSeatError, SeatNotFoundError
+from event_booking.event import Event
 from tests.conftest import EventFactory
 
 

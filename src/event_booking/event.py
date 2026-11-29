@@ -1,17 +1,11 @@
 from datetime import datetime
 from enum import Enum
 
+from event_booking.errors import DuplicateSeatError, SeatNotFoundError
+
 
 class SeatStatus(Enum):
     FREE = "free"
-
-
-class DuplicateSeatError(Exception):
-    pass
-
-
-class SeatNotFoundError(Exception):
-    pass
 
 
 class Seat:
