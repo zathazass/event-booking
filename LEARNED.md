@@ -25,7 +25,7 @@
 21. Put errors in one `errors.py`, and annotate every function for mypy strict.
 22. Finish each day with `pytest && ruff check . && ruff format --check . && mypy`, then commit.
 
-## Day 2 (30-11-2026)
+## Day 2 (05-12-2026)
 
 1. Write only the code the current test demands; an unused parameter like `now` is fine until a test needs it.
 2. Check the whole state, not one field: a failed operation must leave no trace (T2.3).
@@ -47,3 +47,22 @@
 18. Assert the second half of a rule too (T2.2: Bob fails *and* A1 still belongs to Alice).
 19. A read-only `@property` (`owner`) stops outside code from changing private state.
 20. Annotate nullable attributes honestly (`str | None`) so mypy strict agrees with the code.
+
+## Day 3 (05-12-2026)
+
+1. Define a `Protocol` (`Clock`) in `src/` for the shape you need; real and fake implementations both match it without inheritance.
+2. Annotate `src/` parameters with the Protocol (`Clock`), and test fixtures with the concrete fake (`FakeClock`) so tests can use `advance` and `set`.
+3. Only `SystemClock` may call `datetime.now(`; everything else asks the injected clock (T3.6).
+4. Mypy catches signature drift between fake and real; contract tests catch behaviour drift.
+5. A fixture belongs in a test's signature only if the test uses it directly.
+6. Share one `FakeClock` between the `event` fixture and the test, so `clock.advance(...)` moves the time the event sees.
+7. Don't free a seat with a timer; compute "is the hold active?" from `now < expires_at`.
+8. Boundary: a hold is active while `now < expires_at`, so at exactly 10:10:00 the seat is free again.
+9. Store `expires_at` directly instead of `held_at` plus a helper.
+10. Pass a plain `now` into `Seat.hold`, not the whole clock; the seat only needs a moment.
+11. Check before changing: raise before touching status, owner or expiry.
+12. A test with no assert passes if nothing raises; assert owner and expiry too.
+13. Keep a test's own expected constant (`EXPECTED_HOLD_DURATION`) separate from the production one, so a wrong value can't pass silently.
+14. Order of checks matters: the specific error (`AlreadyHeldError`) before the general one (`SeatUnavailableError`).
+15. Make state checks depend on time (`_is_hold_active(now)`), or an expired hold will still block its owner.
+16. Use `grep` (and ruff `DTZ`) to enforce "no real time in code".
