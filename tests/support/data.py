@@ -21,4 +21,4 @@ BOOKING_FEE = Decimal("50")
 ALICE = "alice@example.com"
 BOB = "bob@example.com"
 
-BOOKING_TIME = EVENT_STARTS_AT + timedelta(hours=2)
+BOOKING_TIME = EVENT_SALES_OPEN + timedelta(hours=2)

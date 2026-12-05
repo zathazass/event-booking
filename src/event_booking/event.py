@@ -92,6 +92,8 @@ class Event:
     def book_seat(self, label: str, customer: str, now: datetime) -> None:
         if now.tzinfo is None:
             raise ValueError("now must be timezone-aware")
-        if self.sales_open > now:
+        if now < self.sales_open:
             raise SalesClosedError(f"sales open at {self.sales_open.isoformat()}")
+        if now >= self.sales_close:
+            raise SalesClosedError("sales closed")
         self.find_seat(label).book(customer)

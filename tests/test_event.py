@@ -10,7 +10,13 @@ from event_booking.errors import (
 )
 from event_booking.event import Event
 from tests.conftest import EventFactory
-from tests.support.data import ALICE, BOB, BOOKING_TIME, EVENT_SALES_OPEN
+from tests.support.data import (
+    ALICE,
+    BOB,
+    BOOKING_TIME,
+    EVENT_SALES_CLOSE,
+    EVENT_SALES_OPEN,
+)
 from tests.support.snapshots import snapshot_event
 
 
@@ -124,3 +130,19 @@ def test_book_seat_rejects_naive_now(make_event: EventFactory) -> None:
 
     with pytest.raises(ValueError, match="timezone-aware"):
         event.book_seat("A1", ALICE, naive_now)
+
+
+def test_t2_5_can_book_at_exact_sales_start(make_event: EventFactory) -> None:
+    event = make_event()
+    seat = event.find_seat("A1")
+
+    event.book_seat("A1", ALICE, EVENT_SALES_OPEN)
+
+    assert seat.owner == ALICE
+
+
+def test_t2_6_cannot_book_at_sales_end(make_event: EventFactory) -> None:
+    event = make_event()
+
+    with pytest.raises(SalesClosedError, match="sales closed"):
+        event.book_seat("A1", ALICE, EVENT_SALES_CLOSE)
