@@ -24,7 +24,7 @@ EventFactory = Callable[..., Event]
 
 
 @pytest.fixture
-def make_event() -> EventFactory:
+def make_event(clock: FakeClock) -> EventFactory:
     def _make_event(
         name: str = EVENT_NAME,
         venue: str = EVENT_VENUE,
@@ -40,6 +40,7 @@ def make_event() -> EventFactory:
             seats=[Seat(label) for label in seat_labels],
             sales_open=sales_open,
             sales_close=sales_close,
+            clock=clock,
         )
 
     return _make_event

@@ -1,6 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
+from event_booking.clock import Clock
 from event_booking.errors import (
     DuplicateSeatError,
     SalesClosedError,
@@ -44,6 +45,7 @@ class Event:
         seats: list[Seat],
         sales_open: datetime,
         sales_close: datetime,
+        clock: Clock,
     ) -> None:
         self._validate(name, starts_at, sales_open, sales_close)
         self.name = name
@@ -53,6 +55,7 @@ class Event:
         self.seats = seats
         self.sales_open = sales_open
         self.sales_close = sales_close
+        self._clock = clock
 
     @staticmethod
     def _validate(
