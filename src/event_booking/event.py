@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 
 from event_booking.clock import Clock
@@ -9,10 +9,13 @@ from event_booking.errors import (
     SeatUnavailableError,
 )
 
+HOLD_DURATION = timedelta(minutes=10)
+
 
 class SeatStatus(Enum):
     FREE = "free"
     BOOKED = "booked"
+    HELD = "held"
 
 
 class Seat:
