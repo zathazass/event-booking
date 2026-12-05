@@ -1,7 +1,11 @@
 from datetime import datetime
 from enum import Enum
 
-from event_booking.errors import DuplicateSeatError, SeatNotFoundError
+from event_booking.errors import (
+    DuplicateSeatError,
+    SeatNotFoundError,
+    SeatUnavailableError,
+)
 
 
 class SeatStatus(Enum):
@@ -20,6 +24,8 @@ class Seat:
         return self._status == SeatStatus.FREE
 
     def book(self, customer: str) -> None:
+        if not self.is_free:
+            raise SeatUnavailableError(f"seat {self.label} is not available")
         self._status = SeatStatus.BOOKED
         self._owner = customer
 

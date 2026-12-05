@@ -4,3 +4,7 @@ class DuplicateSeatError(Exception):
 
 class SeatNotFoundError(Exception):
     pass
+
+
+class SeatUnavailableError(Exception):
+    pass

@@ -2,10 +2,14 @@ from datetime import datetime
 
 import pytest
 
-from event_booking.errors import DuplicateSeatError, SeatNotFoundError
+from event_booking.errors import (
+    DuplicateSeatError,
+    SeatNotFoundError,
+    SeatUnavailableError,
+)
 from event_booking.event import Event
 from tests.conftest import EventFactory
-from tests.support.data import ALICE, IST
+from tests.support.data import ALICE, BOB, IST
 
 
 def test_t1_1_new_event_has_10_seats(event: Event) -> None:
@@ -79,3 +83,15 @@ def test_t2_1_book_free_seat(make_event: EventFactory) -> None:
     seat = event.find_seat("A1")
     assert not seat.is_free
     assert seat.owner == ALICE
+
+
+def test_t2_2_book_taken_seat_raises(make_event: EventFactory) -> None:
+    event = make_event()
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=IST)
+
+    event.book_seat("A1", ALICE, now)
+
+    with pytest.raises(SeatUnavailableError, match="A1"):
+        event.book_seat("A1", BOB, now)
+
+    assert event.find_seat("A1").owner == ALICE
