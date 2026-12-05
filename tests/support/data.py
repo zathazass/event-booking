@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -20,3 +20,5 @@ BOOKING_FEE = Decimal("50")
 
 ALICE = "alice@example.com"
 BOB = "bob@example.com"
+
+BOOKING_TIME = EVENT_STARTS_AT + timedelta(hours=2)

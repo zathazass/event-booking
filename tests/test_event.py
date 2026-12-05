@@ -9,7 +9,7 @@ from event_booking.errors import (
 )
 from event_booking.event import Event
 from tests.conftest import EventFactory
-from tests.support.data import ALICE, BOB, IST
+from tests.support.data import ALICE, BOB, BOOKING_TIME
 from tests.support.snapshots import snapshot_event
 
 
@@ -77,9 +77,8 @@ def test_t2_0_naive_sales_close_rejected(make_event: EventFactory) -> None:
 
 def test_t2_1_book_free_seat(make_event: EventFactory) -> None:
     event = make_event()
-    now = datetime(2026, 12, 1, 12, 0, tzinfo=IST)
 
-    event.book_seat("A1", ALICE, now)
+    event.book_seat("A1", ALICE, BOOKING_TIME)
 
     seat = event.find_seat("A1")
     assert not seat.is_free
@@ -88,24 +87,22 @@ def test_t2_1_book_free_seat(make_event: EventFactory) -> None:
 
 def test_t2_2_book_taken_seat_raises(make_event: EventFactory) -> None:
     event = make_event()
-    now = datetime(2026, 12, 1, 12, 0, tzinfo=IST)
 
-    event.book_seat("A1", ALICE, now)
+    event.book_seat("A1", ALICE, BOOKING_TIME)
 
     with pytest.raises(SeatUnavailableError, match="A1"):
-        event.book_seat("A1", BOB, now)
+        event.book_seat("A1", BOB, BOOKING_TIME)
 
     assert event.find_seat("A1").owner == ALICE
 
 
 def test_t2_3_failed_booking_changes_nothing(make_event: EventFactory) -> None:
     event = make_event()
-    now = datetime(2026, 12, 1, 12, 0, tzinfo=IST)
-    event.book_seat("A1", ALICE, now)
+    event.book_seat("A1", ALICE, BOOKING_TIME)
     before = snapshot_event(event)
 
     with pytest.raises(SeatUnavailableError, match="A1"):
-        event.book_seat("A1", BOB, now)
+        event.book_seat("A1", BOB, BOOKING_TIME)
 
     after = snapshot_event(event)
 
