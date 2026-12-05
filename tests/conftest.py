@@ -7,6 +7,7 @@ from event_booking.event import Event, Seat
 from tests.support.clock import FakeClock
 from tests.support.data import (
     EVENT_NAME,
+    EVENT_SALES_CLOSE,
     EVENT_SALES_OPEN,
     EVENT_STARTS_AT,
     EVENT_VENUE,
@@ -29,12 +30,16 @@ def make_event() -> EventFactory:
         venue: str = EVENT_VENUE,
         starts_at: datetime = EVENT_STARTS_AT,
         seat_labels: Iterable[str] = SEAT_LABELS,
+        sales_open: datetime = EVENT_SALES_OPEN,
+        sales_close: datetime = EVENT_SALES_CLOSE,
     ) -> Event:
         return Event(
             name,
             starts_at=starts_at,
             venue=venue,
             seats=[Seat(label) for label in seat_labels],
+            sales_open=sales_open,
+            sales_close=sales_close,
         )
 
     return _make_event

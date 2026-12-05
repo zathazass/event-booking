@@ -17,3 +17,6 @@ REGULAR_SEAT_LABELS = SEAT_LABELS[2:]
 VIP_PRICE = Decimal("2000")
 REGLAR_PRICE = Decimal("1000")
 BOOKING_FEE = Decimal("50")
+
+ALICE = "alice@example.com"
+BOB = "bob@example.com"

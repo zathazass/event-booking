@@ -47,3 +47,23 @@ def test_t1_5_missing_start_rejected(make_event: EventFactory) -> None:
 def test_t1_5_naive_start_rejected(make_event: EventFactory) -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         make_event(starts_at=datetime(2026, 12, 1, 10, 0))
+
+
+def test_t2_0_missing_sales_open_rejected(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="sales_open"):
+        make_event(sales_open=None)
+
+
+def test_t2_0_naive_sales_open_rejected(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        make_event(sales_open=datetime(2026, 12, 1, 10, 0))
+
+
+def test_t2_0_missing_sales_close_rejected(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="sales_close"):
+        make_event(sales_close=None)
+
+
+def test_t2_0_naive_sales_close_rejected(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        make_event(sales_close=datetime(2026, 12, 31, 20, 0))
