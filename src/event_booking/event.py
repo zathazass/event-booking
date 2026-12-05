@@ -6,16 +6,26 @@ from event_booking.errors import DuplicateSeatError, SeatNotFoundError
 
 class SeatStatus(Enum):
     FREE = "free"
+    BOOKED = "booked"
 
 
 class Seat:
     def __init__(self, label: str) -> None:
         self.label = label
         self._status = SeatStatus.FREE
+        self._owner = ""
 
     @property
     def is_free(self) -> bool:
         return self._status == SeatStatus.FREE
+
+    def book(self, customer: str) -> None:
+        self._status = SeatStatus.BOOKED
+        self._owner = customer
+
+    @property
+    def owner(self) -> str | None:
+        return self._owner
 
 
 class Event:
@@ -71,3 +81,6 @@ class Event:
             if seat.label == label:
                 return seat
         raise SeatNotFoundError(f"seat {label} not found")
+
+    def book_seat(self, label: str, customer: str, now: datetime) -> None:
+        self.find_seat(label).book(customer)
