@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from event_booking.errors import (
+    AlreadyHeldError,
     DuplicateSeatError,
     SalesClosedError,
     SeatNotFoundError,
@@ -10,6 +11,7 @@ from event_booking.errors import (
 )
 from event_booking.event import Event
 from tests.conftest import EventFactory
+from tests.support.clock import FakeClock
 from tests.support.data import (
     ALICE,
     BOB,
@@ -152,4 +154,47 @@ def test_t2_6_cannot_book_at_sales_end(make_event: EventFactory) -> None:
 def test_t3_2_hold_returns_expiry_time(event: Event) -> None:
     expires_at = event.hold_seat("A1", ALICE)
 
+    assert expires_at == EVENT_SALES_OPEN + HOLD_DURATION
+
+
+def test_t3_1_hold_blocks_other_customers(event: Event, clock: FakeClock) -> None:
+    event.hold_seat("A1", ALICE)
+
+    clock.advance(minutes=5)
+
+    with pytest.raises(SeatUnavailableError, match="A1"):
+        event.hold_seat("A1", BOB)
+
+
+def test_t3_3_hold_active_one_second_before_expiry(
+    event: Event, clock: FakeClock
+) -> None:
+    event.hold_seat("A1", ALICE)
+
+    clock.advance(minutes=9, seconds=59)
+
+    with pytest.raises(SeatUnavailableError, match="A1"):
+        event.hold_seat("A1", BOB)
+
+
+def test_t3_4_hold_expired_at_exact_expiry(event: Event, clock: FakeClock) -> None:
+    event.hold_seat("A1", ALICE)
+    clock.advance(minutes=10)
+
+    expires_at = event.hold_seat("A1", BOB)
+
+    assert event.find_seat("A1").owner == BOB
+    assert expires_at == EVENT_SALES_OPEN + 2 * HOLD_DURATION
+
+
+def test_t3_5_cannot_extend_by_holding_again(event: Event, clock: FakeClock) -> None:
+    expires_at = event.hold_seat("A1", ALICE)
+    clock.advance(minutes=8)
+
+    with pytest.raises(AlreadyHeldError, match="already held"):
+        event.hold_seat("A1", ALICE)
+
+    seat = event.find_seat("A1")
+    assert seat.owner == ALICE
+    assert seat.expires_at == expires_at
     assert expires_at == EVENT_SALES_OPEN + HOLD_DURATION

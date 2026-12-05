@@ -12,3 +12,7 @@ class SeatUnavailableError(Exception):
 
 class SalesClosedError(Exception):
     pass
+
+
+class AlreadyHeldError(SeatUnavailableError):
+    pass

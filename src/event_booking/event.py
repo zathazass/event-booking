@@ -3,6 +3,7 @@ from enum import Enum
 
 from event_booking.clock import Clock
 from event_booking.errors import (
+    AlreadyHeldError,
     DuplicateSeatError,
     SalesClosedError,
     SeatNotFoundError,
@@ -40,9 +41,27 @@ class Seat:
         return self._owner
 
     def hold(self, customer: str, now: datetime) -> datetime:
+        if self._is_already_held(customer, now):
+            raise AlreadyHeldError(f"seat {self.label} is already held")
+        if self._status == SeatStatus.BOOKED or self._is_hold_active(now):
+            raise SeatUnavailableError(f"seat {self.label} is unavailable")
         self._status = SeatStatus.HELD
         self._owner = customer
         self._expires_at = now + HOLD_DURATION
+        return self._expires_at
+
+    def _is_hold_active(self, now: datetime) -> bool:
+        return (
+            self._status == SeatStatus.HELD
+            and self._expires_at is not None
+            and now < self._expires_at
+        )
+
+    def _is_already_held(self, customer: str, now: datetime) -> bool:
+        return self._is_hold_active(now) and self.owner == customer
+
+    @property
+    def expires_at(self) -> datetime | None:
         return self._expires_at
 
 
