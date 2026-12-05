@@ -23,6 +23,7 @@ class Seat:
         self.label = label
         self._status = SeatStatus.FREE
         self._owner = ""
+        self._expires_at: datetime | None = None
 
     @property
     def is_free(self) -> bool:
@@ -37,6 +38,12 @@ class Seat:
     @property
     def owner(self) -> str | None:
         return self._owner
+
+    def hold(self, customer: str, now: datetime) -> datetime:
+        self._status = SeatStatus.HELD
+        self._owner = customer
+        self._expires_at = now + HOLD_DURATION
+        return self._expires_at
 
 
 class Event:
@@ -103,3 +110,6 @@ class Event:
         if now >= self.sales_close:
             raise SalesClosedError("sales closed")
         self.find_seat(label).book(customer)
+
+    def hold_seat(self, label: str, customer: str) -> datetime:
+        return self.find_seat(label).hold(customer, self._clock.now())

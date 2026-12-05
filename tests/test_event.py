@@ -16,6 +16,7 @@ from tests.support.data import (
     BOOKING_TIME,
     EVENT_SALES_CLOSE,
     EVENT_SALES_OPEN,
+    HOLD_DURATION,
 )
 from tests.support.snapshots import snapshot_event
 
@@ -146,3 +147,9 @@ def test_t2_6_cannot_book_at_sales_end(make_event: EventFactory) -> None:
 
     with pytest.raises(SalesClosedError, match="sales closed"):
         event.book_seat("A1", ALICE, EVENT_SALES_CLOSE)
+
+
+def test_t3_2_hold_returns_expiry_time(event: Event) -> None:
+    expires_at = event.hold_seat("A1", ALICE)
+
+    assert expires_at == EVENT_SALES_OPEN + HOLD_DURATION

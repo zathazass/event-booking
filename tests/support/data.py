@@ -22,3 +22,4 @@ ALICE = "alice@example.com"
 BOB = "bob@example.com"
 
 BOOKING_TIME = EVENT_SALES_OPEN + timedelta(hours=2)
+HOLD_DURATION = timedelta(minutes=10)
