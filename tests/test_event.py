@@ -10,6 +10,7 @@ from event_booking.errors import (
 from event_booking.event import Event
 from tests.conftest import EventFactory
 from tests.support.data import ALICE, BOB, IST
+from tests.support.snapshots import snapshot_event
 
 
 def test_t1_1_new_event_has_10_seats(event: Event) -> None:
@@ -95,3 +96,17 @@ def test_t2_2_book_taken_seat_raises(make_event: EventFactory) -> None:
         event.book_seat("A1", BOB, now)
 
     assert event.find_seat("A1").owner == ALICE
+
+
+def test_t2_3_failed_booking_changes_nothing(make_event: EventFactory) -> None:
+    event = make_event()
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=IST)
+    event.book_seat("A1", ALICE, now)
+    before = snapshot_event(event)
+
+    with pytest.raises(SeatUnavailableError, match="A1"):
+        event.book_seat("A1", BOB, now)
+
+    after = snapshot_event(event)
+
+    assert before == after
