@@ -1,15 +1,16 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
 from event_booking.errors import (
     DuplicateSeatError,
+    SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
 )
 from event_booking.event import Event
 from tests.conftest import EventFactory
-from tests.support.data import ALICE, BOB, BOOKING_TIME
+from tests.support.data import ALICE, BOB, BOOKING_TIME, EVENT_SALES_OPEN
 from tests.support.snapshots import snapshot_event
 
 
@@ -107,3 +108,19 @@ def test_t2_3_failed_booking_changes_nothing(make_event: EventFactory) -> None:
     after = snapshot_event(event)
 
     assert before == after
+
+
+def test_t2_4_cannot_book_before_sales_open(make_event: EventFactory) -> None:
+    event = make_event()
+    early = EVENT_SALES_OPEN - timedelta(seconds=1)
+
+    with pytest.raises(SalesClosedError, match="sales open"):
+        event.book_seat("A1", ALICE, early)
+
+
+def test_book_seat_rejects_naive_now(make_event: EventFactory) -> None:
+    event = make_event()
+    naive_now = datetime(2026, 12, 1, 10, 0)
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        event.book_seat("A1", ALICE, naive_now)

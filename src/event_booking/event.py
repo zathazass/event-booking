@@ -3,6 +3,7 @@ from enum import Enum
 
 from event_booking.errors import (
     DuplicateSeatError,
+    SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
 )
@@ -89,4 +90,8 @@ class Event:
         raise SeatNotFoundError(f"seat {label} not found")
 
     def book_seat(self, label: str, customer: str, now: datetime) -> None:
+        if now.tzinfo is None:
+            raise ValueError("now must be timezone-aware")
+        if self.sales_open > now:
+            raise SalesClosedError(f"sales open at {self.sales_open.isoformat()}")
         self.find_seat(label).book(customer)

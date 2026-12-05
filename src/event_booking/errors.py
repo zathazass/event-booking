@@ -8,3 +8,7 @@ class SeatNotFoundError(Exception):
 
 class SeatUnavailableError(Exception):
     pass
+
+
+class SalesClosedError(Exception):
+    pass
