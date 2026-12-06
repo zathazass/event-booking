@@ -20,6 +20,14 @@ from event_booking.money import Money
 HOLD_DURATION = timedelta(minutes=10)
 
 
+@dataclass(frozen=True)
+class Hold:
+    seat_label: str
+    customer: str
+    price: Money
+    expires_at: datetime
+
+
 class SeatStatus(Enum):
     FREE = "free"
     BOOKED = "booked"
@@ -52,7 +60,7 @@ class Seat:
     def owner(self) -> str | None:
         return self._owner
 
-    def hold(self, customer: str, now: datetime) -> datetime:
+    def hold(self, customer: str, now: datetime) -> Hold:
         if self._is_already_held(customer, now):
             raise AlreadyHeldError(f"seat {self.label} is already held")
         if self._status == SeatStatus.BOOKED or self._is_hold_active(now):
@@ -60,7 +68,7 @@ class Seat:
         self._status = SeatStatus.HELD
         self._owner = customer
         self._expires_at = now + HOLD_DURATION
-        return self._expires_at
+        return Hold(self.label, self.owner, self.price, self.expires_at)  # type: ignore
 
     def _is_hold_active(self, now: datetime) -> bool:
         return (
@@ -176,7 +184,7 @@ class Event:
             raise SalesClosedError("sales closed")
         self.find_seat(label).book(customer)
 
-    def hold_seat(self, label: str, customer: str) -> datetime:
+    def hold_seat(self, label: str, customer: str) -> Hold:
         return self.find_seat(label).hold(customer, self._clock.now())
 
     @staticmethod
@@ -207,3 +215,17 @@ class Event:
 
     def price_for(self, label: str) -> Money:
         return self.find_seat(label).price
+
+    def _find_category(self, name: str) -> Category:
+        for category in self._categories:
+            if category.name == name:
+                return category
+        raise ValueError(f"category {name} is invalid")
+
+    def get_category_price(self, name: str) -> Money:
+        return self._find_category(name).price
+
+    def set_category_price(self, name: str, price: Money) -> None:
+        if not isinstance(price, Money):
+            raise TypeError(f"price {price} must be a Money")
+        self._find_category(name).price = price

@@ -16,9 +16,9 @@ REGULAR_SEAT_LABELS = SEAT_LABELS[2:]
 
 VIP_CATEGORY_NAME = "VIP"
 REGULAR_CATEGORY_NAME = "REGULAR"
-VIP_PRICE = Decimal("2000")
-REGULAR_PRICE = Decimal("1000")
-BOOKING_FEE = Decimal("50")
+VIP_PRICE = Decimal("2000.00")
+REGULAR_PRICE = Decimal("1000.00")
+BOOKING_FEE = Decimal("50.00")
 
 ALICE = "alice@example.com"
 BOB = "bob@example.com"

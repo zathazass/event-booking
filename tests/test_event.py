@@ -25,6 +25,7 @@ from tests.support.data import (
     EVENT_SALES_CLOSE,
     EVENT_SALES_OPEN,
     HOLD_DURATION,
+    REGULAR_CATEGORY_NAME,
     VIP_CATEGORY_NAME,
 )
 from tests.support.snapshots import snapshot_event
@@ -159,7 +160,7 @@ def test_t2_6_cannot_book_at_sales_end(make_event: EventFactory) -> None:
 
 
 def test_t3_2_hold_returns_expiry_time(event: Event) -> None:
-    expires_at = event.hold_seat("A1", ALICE)
+    expires_at = event.hold_seat("A1", ALICE).expires_at
 
     assert expires_at == EVENT_SALES_OPEN + HOLD_DURATION
 
@@ -188,14 +189,14 @@ def test_t3_4_hold_expired_at_exact_expiry(event: Event, clock: FakeClock) -> No
     event.hold_seat("A1", ALICE)
     clock.advance(minutes=10)
 
-    expires_at = event.hold_seat("A1", BOB)
+    expires_at = event.hold_seat("A1", BOB).expires_at
 
     assert event.find_seat("A1").owner == BOB
     assert expires_at == EVENT_SALES_OPEN + 2 * HOLD_DURATION
 
 
 def test_t3_5_cannot_extend_by_holding_again(event: Event, clock: FakeClock) -> None:
-    expires_at = event.hold_seat("A1", ALICE)
+    expires_at = event.hold_seat("A1", ALICE).expires_at
     clock.advance(minutes=8)
 
     with pytest.raises(AlreadyHeldError, match="already held"):
@@ -319,3 +320,21 @@ def test_t4_1_price_comes_from_category(
     event: Event, label: str, expected: Decimal
 ) -> None:
     assert event.price_for(label) == Money(expected, "INR")
+
+
+def test_set_price_for_category_changes_its_price(event: Event) -> None:
+    old_price = event.get_category_price(REGULAR_CATEGORY_NAME)
+    event.set_category_price(REGULAR_CATEGORY_NAME, Money(Decimal("1200.00"), "INR"))
+
+    assert old_price != event.get_category_price(REGULAR_CATEGORY_NAME)
+
+
+def test_t4_5_price_locked_at_hold(event: Event) -> None:
+    alice_hold = event.hold_seat("A3", ALICE)
+
+    event.set_category_price("REGULAR", Money(Decimal("1200.00"), "INR"))
+    bob_hold = event.hold_seat("A4", BOB)
+
+    assert alice_hold.price == Money(Decimal("1000.00"), "INR")
+    assert bob_hold.price == Money(Decimal("1200.00"), "INR")
+    assert event.price_for("A3") == Money(Decimal("1200.00"), "INR")
