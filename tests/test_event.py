@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -10,6 +11,7 @@ from event_booking.errors import (
     SeatUnavailableError,
 )
 from event_booking.event import Event
+from event_booking.money import Money
 from tests.conftest import EventFactory
 from tests.support.clock import FakeClock
 from tests.support.data import (
@@ -198,3 +200,15 @@ def test_t3_5_cannot_extend_by_holding_again(event: Event, clock: FakeClock) -> 
     assert seat.owner == ALICE
     assert seat.expires_at == expires_at
     assert expires_at == EVENT_SALES_OPEN + HOLD_DURATION
+
+
+def test_t4_2_money_rejects_float() -> None:
+    with pytest.raises(TypeError, match="Decimal"):
+        Money(0.1, "INR")  # type: ignore[arg-type]
+
+
+def test_t4_2_money_accepts_decimal() -> None:
+    money = Money(Decimal("0.1"), "INR")
+
+    assert money.value == Decimal("0.1")
+    assert money.currency == "INR"
