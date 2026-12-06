@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 
@@ -9,6 +10,9 @@ from event_booking.errors import (
     SeatNotFoundError,
     SeatUnavailableError,
 )
+from event_booking.money import Money
+
+# from event_booking.money import Money
 
 HOLD_DURATION = timedelta(minutes=10)
 
@@ -20,11 +24,16 @@ class SeatStatus(Enum):
 
 
 class Seat:
-    def __init__(self, label: str) -> None:
+    def __init__(self, label: str, category: Category | None = None) -> None:
         self.label = label
         self._status = SeatStatus.FREE
         self._owner = ""
         self._expires_at: datetime | None = None
+
+        if category is not None and not isinstance(category, Category):
+            raise ValueError("category must be a Category")
+
+        self._category = category
 
     @property
     def is_free(self) -> bool:
@@ -37,7 +46,7 @@ class Seat:
         self._owner = customer
 
     @property
-    def owner(self) -> str | None:
+    def owner(self) -> str:
         return self._owner
 
     def hold(self, customer: str, now: datetime) -> datetime:
@@ -63,6 +72,29 @@ class Seat:
     @property
     def expires_at(self) -> datetime | None:
         return self._expires_at
+
+    @property
+    def category(self) -> Category | None:
+        return self._category
+
+    @property
+    def price(self) -> Money:
+        if not isinstance(self.category, Category):
+            raise ValueError("seat price is not available")
+        return self.category.price
+
+    def _assign_category(self, category: Category) -> None:
+        # Called only by Event.__init__
+        if not isinstance(category, Category):
+            raise ValueError("category must be a Category")
+        self._category = category
+
+
+@dataclass(frozen=True)
+class Category:
+    name: str
+    price: Money
+    seat_labels: frozenset[str] = frozenset()
 
 
 class Event:
