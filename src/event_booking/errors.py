@@ -16,3 +16,7 @@ class SalesClosedError(Exception):
 
 class AlreadyHeldError(SeatUnavailableError):
     pass
+
+
+class CurrencyMismatchError(Exception):
+    pass

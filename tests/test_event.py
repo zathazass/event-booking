@@ -5,6 +5,7 @@ import pytest
 
 from event_booking.errors import (
     AlreadyHeldError,
+    CurrencyMismatchError,
     DuplicateSeatError,
     SalesClosedError,
     SeatNotFoundError,
@@ -212,3 +213,24 @@ def test_t4_2_money_accepts_decimal() -> None:
 
     assert money.value == Decimal("0.1")
     assert money.currency == "INR"
+
+
+def test_t4_3_money_addition_is_exact() -> None:
+    paise_10 = Money(Decimal("0.10"), "INR")
+    paise_20 = Money(Decimal("0.20"), "INR")
+    paise_30 = Money(Decimal("0.30"), "INR")
+
+    assert paise_10 + paise_20 == paise_30
+
+
+def test_t4_3_money_raises_for_non_money_operands() -> None:
+    with pytest.raises(TypeError, match="unsupported operand"):
+        Money(Decimal("2"), "INR") + 5  # type: ignore[operator]
+
+
+def test_t4_4_cannot_add_different_currencies() -> None:
+    inr = Money(Decimal("100"), "INR")
+    usd = Money(Decimal("100"), "USD")
+
+    with pytest.raises(CurrencyMismatchError, match="INR"):
+        _ = inr + usd
