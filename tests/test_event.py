@@ -6,12 +6,15 @@ import pytest
 from event_booking.errors import (
     AlreadyHeldError,
     CurrencyMismatchError,
+    DuplicateCategoryError,
+    DuplicateSeatCategoryError,
     DuplicateSeatError,
     SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
+    UncategorisedSeatError,
 )
-from event_booking.event import Event
+from event_booking.event import Category, Event
 from event_booking.money import Money
 from tests.conftest import EventFactory
 from tests.support.clock import FakeClock
@@ -22,6 +25,7 @@ from tests.support.data import (
     EVENT_SALES_CLOSE,
     EVENT_SALES_OPEN,
     HOLD_DURATION,
+    VIP_CATEGORY_NAME,
 )
 from tests.support.snapshots import snapshot_event
 
@@ -31,7 +35,7 @@ def test_t1_1_new_event_has_10_seats(event: Event) -> None:
 
 
 def test_t1_2_all_seats_start_free(event: Event) -> None:
-    assert all(seat.is_free for seat in event.seats)
+    assert all(seat.is_free for seat in event.seats.values())
 
 
 def test_t1_3_duplicate_seat_label_rejected(make_event: EventFactory) -> None:
@@ -247,3 +251,71 @@ def test_t4_8_percentage_rejects_non_decimal_percent() -> None:
 
     with pytest.raises(TypeError, match="Decimal"):
         amount.percentage(4.5)  # type: ignore[arg-type]
+
+
+def test_event_raises_for_duplicate_category(
+    make_event: EventFactory, vip_category: Category
+) -> None:
+    categories = [vip_category, vip_category]
+
+    with pytest.raises(DuplicateCategoryError, match=VIP_CATEGORY_NAME):
+        _ = make_event(categories=categories)
+
+
+def test_event_raises_for_unknown_seats(
+    make_event: EventFactory, vip_category: Category, regular_category: Category
+) -> None:
+    categories = [
+        vip_category,
+        regular_category,
+        Category("Gold", Money(Decimal("1500.00"), "INR"), frozenset(["B1", "B2"])),
+    ]
+    with pytest.raises(SeatNotFoundError, match="unknown seat"):
+        _ = make_event(categories=categories)
+
+
+def test_event_raises_for_same_seat_repeated_in_different_categories(
+    make_event: EventFactory, vip_category: Category, regular_category: Category
+) -> None:
+    categories = [
+        vip_category,
+        regular_category,
+        Category("Gold", Money(Decimal("1500.00"), "INR"), frozenset(["A10"])),
+    ]
+    with pytest.raises(DuplicateSeatCategoryError, match="more than one"):
+        _ = make_event(categories=categories)
+
+
+def test_event_assigns_categories_to_seats(
+    make_event: EventFactory, vip_category: Category, regular_category: Category
+) -> None:
+    categories = [vip_category, regular_category]
+
+    event = make_event(categories=categories)
+
+    seat_category = event.find_seat("A1").category
+    assert seat_category is not None
+    assert seat_category.name == VIP_CATEGORY_NAME
+
+
+def test_event_raises_for_unassigned_seat_categories(
+    make_event: EventFactory, regular_category: Category
+) -> None:
+    categories = [regular_category]
+
+    with pytest.raises(UncategorisedSeatError, match="without"):
+        _ = make_event(categories=categories)
+
+
+def test_event_sales_close_not_before_sales_open(make_event: EventFactory) -> None:
+    with pytest.raises(ValueError, match="not before"):
+        make_event(sales_open=EVENT_SALES_CLOSE, sales_close=EVENT_SALES_OPEN)
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"), [("A1", Decimal("2000.00")), ("A3", Decimal("1000.00"))]
+)
+def test_t4_1_price_comes_from_category(
+    event: Event, label: str, expected: Decimal
+) -> None:
+    assert event.price_for(label) == Money(expected, "INR")

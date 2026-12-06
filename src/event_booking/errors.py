@@ -20,3 +20,15 @@ class AlreadyHeldError(SeatUnavailableError):
 
 class CurrencyMismatchError(Exception):
     pass
+
+
+class DuplicateCategoryError(Exception):
+    pass
+
+
+class UncategorisedSeatError(Exception):
+    pass
+
+
+class DuplicateSeatCategoryError(Exception):
+    pass

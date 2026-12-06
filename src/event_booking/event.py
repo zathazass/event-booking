@@ -5,10 +5,13 @@ from enum import Enum
 from event_booking.clock import Clock
 from event_booking.errors import (
     AlreadyHeldError,
+    DuplicateCategoryError,
+    DuplicateSeatCategoryError,
     DuplicateSeatError,
     SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
+    UncategorisedSeatError,
 )
 from event_booking.money import Money
 
@@ -27,11 +30,11 @@ class Seat:
     def __init__(self, label: str, category: Category | None = None) -> None:
         self.label = label
         self._status = SeatStatus.FREE
-        self._owner = ""
+        self._owner: str | None = None
         self._expires_at: datetime | None = None
 
         if category is not None and not isinstance(category, Category):
-            raise ValueError("category must be a Category")
+            raise TypeError("category must be a Category")
 
         self._category = category
 
@@ -46,7 +49,7 @@ class Seat:
         self._owner = customer
 
     @property
-    def owner(self) -> str:
+    def owner(self) -> str | None:
         return self._owner
 
     def hold(self, customer: str, now: datetime) -> datetime:
@@ -86,11 +89,11 @@ class Seat:
     def _assign_category(self, category: Category) -> None:
         # Called only by Event.__init__
         if not isinstance(category, Category):
-            raise ValueError("category must be a Category")
+            raise TypeError("category must be a Category")
         self._category = category
 
 
-@dataclass(frozen=True)
+@dataclass
 class Category:
     name: str
     price: Money
@@ -107,16 +110,20 @@ class Event:
         sales_open: datetime,
         sales_close: datetime,
         clock: Clock,
+        categories: list[Category],
     ) -> None:
         self._validate(name, starts_at, sales_open, sales_close)
         self.name = name
         self.starts_at = starts_at
         self.venue = venue
-        self.check_duplicate_seats(seats)
-        self.seats = seats
+        self._check_duplicate_seats(seats)
+        self.seats = self._index_seats(seats)
         self.sales_open = sales_open
         self.sales_close = sales_close
         self._clock = clock
+        self._check_duplicate_categories(categories)
+        self._categories = categories
+        self._assign_categories()
 
     @staticmethod
     def _validate(
@@ -139,19 +146,26 @@ class Event:
             raise ValueError("sales_close is required and should be datetime")
         if sales_close.tzinfo is None:
             raise ValueError("sales_close must be timezone-aware")
+        if sales_open > sales_close:
+            raise ValueError("sales_close not before sales_open")
 
-    def check_duplicate_seats(self, seats: list[Seat]) -> None:
+    @staticmethod
+    def _check_duplicate_seats(seats: list[Seat]) -> None:
         seen: set[str] = set()
         for seat in seats:
             if seat.label in seen:
                 raise DuplicateSeatError(f"seat {seat.label} is duplicated")
             seen.add(seat.label)
 
+    @staticmethod
+    def _index_seats(seats: list[Seat]) -> dict[str, Seat]:
+        return {seat.label: seat for seat in seats}
+
     def find_seat(self, label: str) -> Seat:
-        for seat in self.seats:
-            if seat.label == label:
-                return seat
-        raise SeatNotFoundError(f"seat {label} not found")
+        seat = self.seats.get(label)
+        if seat is None:
+            raise SeatNotFoundError(f"seat {label} not found")
+        return seat
 
     def book_seat(self, label: str, customer: str, now: datetime) -> None:
         if now.tzinfo is None:
@@ -164,3 +178,32 @@ class Event:
 
     def hold_seat(self, label: str, customer: str) -> datetime:
         return self.find_seat(label).hold(customer, self._clock.now())
+
+    @staticmethod
+    def _check_duplicate_categories(categories: list[Category]) -> None:
+        by_name: set[str] = set()
+        for category in categories:
+            if category.name in by_name:
+                raise DuplicateCategoryError(f"category {category.name} is duplicated")
+            by_name.add(category.name)
+
+    def _assign_categories(self) -> None:
+        covered: set[str] = set()
+        for category in self._categories:
+            for label in sorted(category.seat_labels):
+                if label not in self.seats:
+                    raise SeatNotFoundError(
+                        f"category {category.name} names unknown seat {label}"
+                    )
+                if label in covered:
+                    raise DuplicateSeatCategoryError(
+                        f"seat {label} is in more than one category"
+                    )
+                covered.add(label)
+                self.seats[label]._assign_category(category)
+        missing = sorted(set(self.seats) - covered)
+        if missing:
+            raise UncategorisedSeatError(f"seats without a category: {missing}")
+
+    def price_for(self, label: str) -> Money:
+        return self.find_seat(label).price
