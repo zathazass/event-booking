@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from event_booking.errors import CurrencyMismatchError
 
@@ -22,3 +22,13 @@ class Money:
                 f"cannot add {self.currency} and {other.currency}"
             )
         return Money(self.value + other.value, self.currency)
+
+    def percentage(self, percent: Decimal) -> Money:
+        if not isinstance(percent, Decimal):
+            raise TypeError("percent must be a Decimal")
+        return Money(
+            (self.value / Decimal("100") * percent).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            ),
+            self.currency,
+        )

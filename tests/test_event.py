@@ -234,3 +234,16 @@ def test_t4_4_cannot_add_different_currencies() -> None:
 
     with pytest.raises(CurrencyMismatchError, match="INR"):
         _ = inr + usd
+
+
+def test_t4_8_discount_rounds_half_up() -> None:
+    amount = Money(Decimal("999"), "INR")
+
+    assert amount.percentage(Decimal("12.5")) == Money(Decimal("124.88"), "INR")
+
+
+def test_t4_8_percentage_rejects_non_decimal_percent() -> None:
+    amount = Money(Decimal("999"), "INR")
+
+    with pytest.raises(TypeError, match="Decimal"):
+        amount.percentage(4.5)  # type: ignore[arg-type]
