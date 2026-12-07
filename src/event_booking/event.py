@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from enum import Enum
 
 from event_booking.clock import Clock
@@ -229,3 +230,33 @@ class Event:
         if not isinstance(price, Money):
             raise TypeError(f"price {price} must be a Money")
         self._find_category(name).price = price
+
+
+@dataclass(frozen=True)
+class DiscountCode:
+    label: str
+    discount: Decimal
+
+
+@dataclass(frozen=True)
+class PriceBreakdown:
+    tickets: Money
+    discount: Money
+    fees: Money
+    total: Money
+
+
+def price_order(
+    ticket_prices: list[Money], code: DiscountCode | None
+) -> PriceBreakdown:
+    if not ticket_prices:
+        raise ValueError("ticket_prices are empty")
+    zero = Money(Decimal("0"), ticket_prices[0].currency)
+    tickets_sum = sum(ticket_prices, start=zero)
+    discounts = zero
+    if code:
+        discounts = sum(
+            [ticket.percentage(code.discount) for ticket in ticket_prices], start=zero
+        )
+    fees = Money(Decimal("50.00"), "INR") * len(ticket_prices)
+    return PriceBreakdown(tickets_sum, discounts, fees, tickets_sum - discounts + fees)

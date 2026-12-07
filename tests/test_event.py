@@ -14,7 +14,7 @@ from event_booking.errors import (
     SeatUnavailableError,
     UncategorisedSeatError,
 )
-from event_booking.event import Category, Event
+from event_booking.event import Category, Event, price_order
 from event_booking.money import Money
 from tests.conftest import EventFactory
 from tests.support.clock import FakeClock
@@ -26,6 +26,7 @@ from tests.support.data import (
     EVENT_SALES_OPEN,
     HOLD_DURATION,
     REGULAR_CATEGORY_NAME,
+    SAVE10,
     VIP_CATEGORY_NAME,
 )
 from tests.support.snapshots import snapshot_event
@@ -338,3 +339,54 @@ def test_t4_5_price_locked_at_hold(event: Event) -> None:
     assert alice_hold.price == Money(Decimal("1000.00"), "INR")
     assert bob_hold.price == Money(Decimal("1200.00"), "INR")
     assert event.price_for("A3") == Money(Decimal("1200.00"), "INR")
+
+
+def test_t4_6_money_subtracts_only_money() -> None:
+    hundred = Money(Decimal("100"), "INR")
+    fifty = Money(Decimal("50"), "INR")
+    assert hundred - fifty == fifty
+
+
+def test_t4_6_money_subtract_raises_for_different_currency() -> None:
+    hundred = Money(Decimal("100"), "INR")
+    fifty = Money(Decimal("50"), "USD")
+    with pytest.raises(CurrencyMismatchError, match="subtract"):
+        _ = hundred - fifty
+
+
+def test_t4_6_money_subtract_raises_for_non_operand() -> None:
+    hundred = Money(Decimal("100"), "INR")
+    fifty = 50
+    with pytest.raises(TypeError, match="unsupported operand"):
+        _ = hundred - fifty  # type: ignore[operator]
+
+
+def test_t4_6_money_mulitply_returns_money() -> None:
+    fifty = Money(Decimal("50"), "INR")
+    assert fifty * 2 == Money(Decimal("100"), "INR")
+
+
+@pytest.mark.parametrize(
+    "bad_factor",
+    [
+        pytest.param(Money(Decimal("50"), "INR"), id="money"),
+        pytest.param(2.5, id="float"),
+        pytest.param(True, id="bool"),
+        pytest.param(Decimal("2"), id="decimal"),
+    ],
+)
+def test_t4_6_money_mulitply_rejects_non_int(bad_factor: object) -> None:
+    fifty = Money(Decimal("50"), "INR")
+
+    with pytest.raises(TypeError, match="unsupported operand"):
+        _ = fifty * bad_factor  # type: ignore[operator]
+
+
+def test_t4_6_save10_discount() -> None:
+    prices = [Money(Decimal("1000.00"), "INR")] * 2
+    result = price_order(prices, SAVE10)
+
+    assert result.tickets == Money(Decimal("2000.00"), "INR")
+    assert result.discount == Money(Decimal("200.00"), "INR")
+    assert result.fees == Money(Decimal("100.00"), "INR")
+    assert result.total == Money(Decimal("1900.00"), "INR")

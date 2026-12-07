@@ -2,6 +2,8 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from event_booking.event import DiscountCode
+
 IST = ZoneInfo("Asia/Kolkata")
 
 EVENT_NAME = "Jazz Night"
@@ -25,3 +27,6 @@ BOB = "bob@example.com"
 
 BOOKING_TIME = EVENT_SALES_OPEN + timedelta(hours=2)
 HOLD_DURATION = timedelta(minutes=10)
+
+# Discount Codes
+SAVE10 = DiscountCode("SAVE10", Decimal("10.00"))

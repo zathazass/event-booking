@@ -32,3 +32,17 @@ class Money:
             ),
             self.currency,
         )
+
+    def __sub__(self, other: Money) -> Money:
+        if not isinstance(other, Money):
+            return NotImplemented
+        if self.currency != other.currency:
+            raise CurrencyMismatchError(
+                f"cannot subtract {self.currency} and {other.currency}"
+            )
+        return Money(self.value - other.value, self.currency)
+
+    def __mul__(self, factor: int) -> Money:
+        if not isinstance(factor, int) or isinstance(factor, bool):
+            return NotImplemented
+        return Money(self.value * factor, self.currency)
