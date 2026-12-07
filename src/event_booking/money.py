@@ -46,3 +46,12 @@ class Money:
         if not isinstance(factor, int) or isinstance(factor, bool):
             return NotImplemented
         return Money(self.value * factor, self.currency)
+
+    def __gt__(self, other: Money) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
+        if self.currency != other.currency:
+            raise CurrencyMismatchError(
+                f"cannot compare {self.currency} and {other.currency}"
+            )
+        return self.value > other.value

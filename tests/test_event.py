@@ -20,6 +20,7 @@ from tests.conftest import EventFactory
 from tests.support.clock import FakeClock
 from tests.support.data import (
     ALICE,
+    BIG5000,
     BOB,
     BOOKING_TIME,
     EVENT_SALES_CLOSE,
@@ -390,3 +391,33 @@ def test_t4_6_save10_discount() -> None:
     assert result.discount == Money(Decimal("200.00"), "INR")
     assert result.fees == Money(Decimal("100.00"), "INR")
     assert result.total == Money(Decimal("1900.00"), "INR")
+
+
+def test_t4_7_discount_never_negative() -> None:
+    prices = [Money(Decimal("1000.00"), "INR")] * 3
+    result = price_order(prices, BIG5000)
+
+    assert result.tickets == Money(Decimal("3000.00"), "INR")
+    assert result.discount == Money(Decimal("3000.00"), "INR")
+    assert result.fees == Money(Decimal("150.00"), "INR")
+    assert result.total == Money(Decimal("150.00"), "INR")
+
+
+def test_t4_7_discount_value_applied_completely() -> None:
+    prices = [Money(Decimal("5001.00"), "INR")]
+    result = price_order(prices, BIG5000)
+
+    assert result.tickets == Money(Decimal("5001.00"), "INR")
+    assert result.discount == Money(Decimal("5000.00"), "INR")
+    assert result.fees == Money(Decimal("50.00"), "INR")
+    assert result.total == Money(Decimal("51.00"), "INR")
+
+
+def test_t4_7_discount_percent_applied_completely() -> None:
+    prices = [Money(Decimal("1000.00"), "INR")]
+    result = price_order(prices, BIG5000)
+
+    assert result.tickets == Money(Decimal("1000.00"), "INR")
+    assert result.discount == Money(Decimal("1000.00"), "INR")
+    assert result.fees == Money(Decimal("50.00"), "INR")
+    assert result.total == Money(Decimal("50.00"), "INR")

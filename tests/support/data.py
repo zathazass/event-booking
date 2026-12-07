@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from event_booking.event import DiscountCode
+from event_booking.event import DiscountCode, DiscountType
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -29,4 +29,6 @@ BOOKING_TIME = EVENT_SALES_OPEN + timedelta(hours=2)
 HOLD_DURATION = timedelta(minutes=10)
 
 # Discount Codes
-SAVE10 = DiscountCode("SAVE10", Decimal("10.00"))
+SAVE10 = DiscountCode("SAVE10", Decimal("10.00"), DiscountType.percent)
+FREE = DiscountCode("SAVE10", Decimal("100.00"), DiscountType.percent)
+BIG5000 = DiscountCode("BIG5000", Decimal("5000.00"), DiscountType.money)

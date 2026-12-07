@@ -19,6 +19,7 @@ from event_booking.money import Money
 # from event_booking.money import Money
 
 HOLD_DURATION = timedelta(minutes=10)
+BOOKING_FEE = Decimal("50.00")
 
 
 @dataclass(frozen=True)
@@ -232,10 +233,16 @@ class Event:
         self._find_category(name).price = price
 
 
+class DiscountType(Enum):
+    percent = "percent"
+    money = "money"
+
+
 @dataclass(frozen=True)
 class DiscountCode:
     label: str
     discount: Decimal
+    type: DiscountType
 
 
 @dataclass(frozen=True)
@@ -252,11 +259,19 @@ def price_order(
     if not ticket_prices:
         raise ValueError("ticket_prices are empty")
     zero = Money(Decimal("0"), ticket_prices[0].currency)
+    fees = Money(BOOKING_FEE, "INR") * len(ticket_prices)
     tickets_sum = sum(ticket_prices, start=zero)
     discounts = zero
-    if code:
+    if code and code.type == DiscountType.percent:
         discounts = sum(
             [ticket.percentage(code.discount) for ticket in ticket_prices], start=zero
         )
-    fees = Money(Decimal("50.00"), "INR") * len(ticket_prices)
-    return PriceBreakdown(tickets_sum, discounts, fees, tickets_sum - discounts + fees)
+    elif code and code.type == DiscountType.money:
+        discounts = Money(code.discount, "INR")
+
+    total = tickets_sum - discounts + fees
+
+    if discounts > tickets_sum:
+        discounts = tickets_sum
+        total = fees
+    return PriceBreakdown(tickets_sum, discounts, fees, total)
