@@ -343,27 +343,27 @@ def test_t4_5_price_locked_at_hold(event: Event) -> None:
     assert event.price_for("A3") == Money(Decimal("1200.00"), "INR")
 
 
-def test_t4_6_money_subtracts_only_money() -> None:
+def test_t4_6_money_subtract_returns_difference() -> None:
     hundred = Money(Decimal("100"), "INR")
     fifty = Money(Decimal("50"), "INR")
     assert hundred - fifty == fifty
 
 
-def test_t4_6_money_subtract_raises_for_different_currency() -> None:
+def test_t4_6_money_subtract_rejects_different_currencies() -> None:
     hundred = Money(Decimal("100"), "INR")
     fifty = Money(Decimal("50"), "USD")
     with pytest.raises(CurrencyMismatchError, match="subtract"):
         _ = hundred - fifty
 
 
-def test_t4_6_money_subtract_raises_for_non_operand() -> None:
+def test_t4_6_money_subtract_rejects_non_money() -> None:
     hundred = Money(Decimal("100"), "INR")
     fifty = 50
     with pytest.raises(TypeError, match="unsupported operand"):
         _ = hundred - fifty  # type: ignore[operator]
 
 
-def test_t4_6_money_mulitply_returns_money() -> None:
+def test_t4_6_money_multiply_int_returns_money() -> None:
     fifty = Money(Decimal("50"), "INR")
     assert fifty * 2 == Money(Decimal("100"), "INR")
 
@@ -430,7 +430,7 @@ def test_t4_7_discount_never_negative() -> None:
     assert result.total == Money(Decimal("150.00"), "INR")
 
 
-def test_t4_7_discount_value_applied_completely() -> None:
+def test_t4_7_flat_discount_below_total_is_applied_fully() -> None:
     prices = [Money(Decimal("5001.00"), "INR")]
     result = price_order(prices, BIG5000)
 
@@ -448,3 +448,43 @@ def test_t4_7_full_percent_discount_still_charges_fee() -> None:
     assert result.discount == Money(Decimal("1000.00"), "INR")
     assert result.fees == Money(Decimal("50.00"), "INR")
     assert result.total == Money(Decimal("50.00"), "INR")
+
+
+def test_price_order_without_code_has_zero_discount() -> None:
+    prices = [Money(Decimal("1000.00"), "INR")] * 2
+
+    result = price_order(prices, None)
+
+    assert result.discount == Money(Decimal("0.00"), "INR")
+    assert result.fees == Money(Decimal("100.00"), "INR")
+    assert result.total == Money(Decimal("2100.00"), "INR")
+
+
+def test_price_order_rejects_empty_ticket_list() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        price_order([], None)
+
+
+def test_price_order_rejects_mixed_currencies() -> None:
+    prices = [Money(Decimal("1000"), "INR"), Money(Decimal("10"), "USD")]
+
+    with pytest.raises(CurrencyMismatchError):
+        price_order(prices, None)
+
+
+def test_flat_discount_equal_to_tickets_total_is_not_capped_further() -> None:
+    prices = [Money(Decimal("5000.00"), "INR")]
+
+    result = price_order(prices, BIG5000)
+
+    assert result.discount == Money(Decimal("5000.00"), "INR")
+    assert result.total == Money(Decimal("50.00"), "INR")  # fee only
+
+
+def test_partial_percent_discount() -> None:
+    prices = [Money(Decimal("1000.00"), "INR")]
+
+    result = price_order(prices, SAVE10)
+
+    assert result.discount == Money(Decimal("100.00"), "INR")
+    assert result.total == Money(Decimal("950.00"), "INR")
