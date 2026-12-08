@@ -25,6 +25,7 @@ from tests.support.data import (
     BOOKING_TIME,
     EVENT_SALES_CLOSE,
     EVENT_SALES_OPEN,
+    FREE,
     HOLD_DURATION,
     REGULAR_CATEGORY_NAME,
     SAVE10,
@@ -383,6 +384,32 @@ def test_t4_6_money_mulitply_rejects_non_int(bad_factor: object) -> None:
         _ = fifty * bad_factor  # type: ignore[operator]
 
 
+def test_money_greater_than_when_amount_is_larger() -> None:
+    assert Money(Decimal("100"), "INR") > Money(Decimal("50"), "INR")
+
+
+def test_money_not_greater_than_when_amount_is_smaller() -> None:
+    assert not Money(Decimal("50"), "INR") > Money(Decimal("100"), "INR")
+
+
+def test_money_not_greater_than_when_equal() -> None:
+    assert not Money(Decimal("100"), "INR") > Money(Decimal("100"), "INR")
+
+
+def test_money_greater_than_ignores_trailing_zeros() -> None:
+    assert not Money(Decimal("100.00"), "INR") > Money(Decimal("100"), "INR")
+
+
+def test_money_greater_than_rejects_different_currencies() -> None:
+    with pytest.raises(CurrencyMismatchError, match="compare"):
+        _ = Money(Decimal("100"), "INR") > Money(Decimal("1"), "USD")
+
+
+def test_money_greater_than_rejects_non_money() -> None:
+    with pytest.raises(TypeError, match="not supported"):
+        _ = Money(Decimal("100"), "INR") > 50  # type: ignore[operator]
+
+
 def test_t4_6_save10_discount() -> None:
     prices = [Money(Decimal("1000.00"), "INR")] * 2
     result = price_order(prices, SAVE10)
@@ -413,9 +440,9 @@ def test_t4_7_discount_value_applied_completely() -> None:
     assert result.total == Money(Decimal("51.00"), "INR")
 
 
-def test_t4_7_discount_percent_applied_completely() -> None:
+def test_t4_7_full_percent_discount_still_charges_fee() -> None:
     prices = [Money(Decimal("1000.00"), "INR")]
-    result = price_order(prices, BIG5000)
+    result = price_order(prices, FREE)
 
     assert result.tickets == Money(Decimal("1000.00"), "INR")
     assert result.discount == Money(Decimal("1000.00"), "INR")

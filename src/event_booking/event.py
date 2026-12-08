@@ -269,9 +269,7 @@ def price_order(
     elif code and code.type == DiscountType.money:
         discounts = Money(code.discount, "INR")
 
-    total = tickets_sum - discounts + fees
-
     if discounts > tickets_sum:
         discounts = tickets_sum
-        total = fees
+    total = tickets_sum - discounts + fees
     return PriceBreakdown(tickets_sum, discounts, fees, total)
