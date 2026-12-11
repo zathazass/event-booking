@@ -255,16 +255,16 @@ class Event:
         if discount_code.expires_at and discount_code.expires_at < self._clock.now():
             raise DiscountRejectedError(reason=RejectionReason.EXPIRED)
 
-        if self._is_redeemable(discount_code.label, customer):
-            self._redeemed.setdefault(customer, [])
-            self._redeemed[customer].append(discount_code.label)
-        else:
+        if not self._is_redeemable(discount_code.label, customer):
             raise DiscountRejectedError(reason=RejectionReason.ALREADY_USED)
 
-        if discount_code.max_uses and discount_code.max_uses < self._count_code_usage(
+        if discount_code.max_uses and discount_code.max_uses <= self._count_code_usage(
             discount_code.label
         ):
             raise DiscountRejectedError(reason=RejectionReason.USED_UP)
+
+        self._redeemed.setdefault(customer, [])
+        self._redeemed[customer].append(discount_code.label)
 
 
 class DiscountKind(Enum):

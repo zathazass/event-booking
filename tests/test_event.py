@@ -521,3 +521,12 @@ def test_t4_9_redeem_used_up_code_is_rejected(event: Event) -> None:
     with pytest.raises(DiscountRejectedError) as exc_info:
         event.redeem_code("ONEUSE", BOB)
     assert exc_info.value.reason == RejectionReason.USED_UP
+
+
+def test_t4_10_code_once_per_customer(event: Event) -> None:
+    event.redeem_code("SAVE10", ALICE)
+    event.redeem_code("SAVE10", BOB)
+
+    with pytest.raises(DiscountRejectedError) as exc_info:
+        event.redeem_code("SAVE10", ALICE)
+    assert exc_info.value.reason == RejectionReason.ALREADY_USED

@@ -17,6 +17,7 @@ from tests.support.data import (
     REGULAR_CATEGORY_NAME,
     REGULAR_PRICE,
     REGULAR_SEAT_LABELS,
+    SAVE10,
     SEAT_LABELS,
     VIP_CATEGORY_NAME,
     VIP_PRICE,
@@ -31,7 +32,7 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def discount_codes() -> list[DiscountCode]:
-    return [EXPIRED5, ONEUSE]
+    return [EXPIRED5, ONEUSE, SAVE10]
 
 
 EventFactory = Callable[..., Event]
