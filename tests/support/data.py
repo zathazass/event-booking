@@ -32,3 +32,10 @@ HOLD_DURATION = timedelta(minutes=10)
 SAVE10 = DiscountCode("SAVE10", Decimal("10.00"), DiscountKind.PERCENT)
 FREE = DiscountCode("SAVE10", Decimal("100.00"), DiscountKind.PERCENT)
 BIG5000 = DiscountCode("BIG5000", Decimal("5000.00"), DiscountKind.FLAT)
+EXPIRED5 = DiscountCode(
+    "EXPIRED5",
+    Decimal("5"),
+    DiscountKind.PERCENT,
+    datetime(2026, 12, 1, 10, 0, tzinfo=IST),
+)
+ONEUSE = DiscountCode("ONEUSE", Decimal("25"), DiscountKind.PERCENT, max_uses=1)

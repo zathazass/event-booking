@@ -6,9 +6,11 @@ import pytest
 from event_booking.errors import (
     AlreadyHeldError,
     CurrencyMismatchError,
+    DiscountRejectedError,
     DuplicateCategoryError,
     DuplicateSeatCategoryError,
     DuplicateSeatError,
+    RejectionReason,
     SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
@@ -27,6 +29,7 @@ from tests.support.data import (
     EVENT_SALES_OPEN,
     FREE,
     HOLD_DURATION,
+    IST,
     REGULAR_CATEGORY_NAME,
     SAVE10,
     VIP_CATEGORY_NAME,
@@ -488,3 +491,33 @@ def test_partial_percent_discount() -> None:
 
     assert result.discount == Money(Decimal("100.00"), "INR")
     assert result.total == Money(Decimal("950.00"), "INR")
+
+
+def test_t4_9_redeem_unknown_code_is_rejected(event: Event) -> None:
+    with pytest.raises(DiscountRejectedError) as exc_info:
+        event.redeem_code("NOPE", ALICE)
+    assert exc_info.value.reason == RejectionReason.NOT_FOUND
+
+
+def test_t4_9_redeem_expired_code_is_rejected(event: Event) -> None:
+    event._clock.set(datetime(2026, 12, 1, 12, 0, tzinfo=IST))  # type: ignore
+
+    with pytest.raises(DiscountRejectedError) as exc_info:
+        event.redeem_code("EXPIRED5", ALICE)
+    assert exc_info.value.reason == RejectionReason.EXPIRED
+
+
+def test_t4_9_redeem_already_used_code_is_rejected(event: Event) -> None:
+    event.redeem_code("ONEUSE", ALICE)
+
+    with pytest.raises(DiscountRejectedError) as exc_info:
+        event.redeem_code("ONEUSE", ALICE)
+    assert exc_info.value.reason == RejectionReason.ALREADY_USED
+
+
+def test_t4_9_redeem_used_up_code_is_rejected(event: Event) -> None:
+    event.redeem_code("ONEUSE", ALICE)
+
+    with pytest.raises(DiscountRejectedError) as exc_info:
+        event.redeem_code("ONEUSE", BOB)
+    assert exc_info.value.reason == RejectionReason.USED_UP

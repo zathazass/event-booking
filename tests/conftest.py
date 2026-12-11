@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from event_booking.event import Category, Event, Seat
+from event_booking.event import Category, DiscountCode, Event, Seat
 from event_booking.money import Money
 from tests.support.clock import FakeClock
 from tests.support.data import (
@@ -12,6 +12,8 @@ from tests.support.data import (
     EVENT_SALES_OPEN,
     EVENT_STARTS_AT,
     EVENT_VENUE,
+    EXPIRED5,
+    ONEUSE,
     REGULAR_CATEGORY_NAME,
     REGULAR_PRICE,
     REGULAR_SEAT_LABELS,
@@ -25,6 +27,11 @@ from tests.support.data import (
 @pytest.fixture
 def clock() -> FakeClock:
     return FakeClock(EVENT_SALES_OPEN)
+
+
+@pytest.fixture
+def discount_codes() -> list[DiscountCode]:
+    return [EXPIRED5, ONEUSE]
 
 
 EventFactory = Callable[..., Event]
@@ -54,7 +61,11 @@ def standard_categories(
 
 
 @pytest.fixture
-def make_event(clock: FakeClock, standard_categories: list[Category]) -> EventFactory:
+def make_event(
+    clock: FakeClock,
+    standard_categories: list[Category],
+    discount_codes: list[DiscountCode],
+) -> EventFactory:
     def _make_event(
         name: str = EVENT_NAME,
         venue: str = EVENT_VENUE,
@@ -63,6 +74,7 @@ def make_event(clock: FakeClock, standard_categories: list[Category]) -> EventFa
         sales_open: datetime = EVENT_SALES_OPEN,
         sales_close: datetime = EVENT_SALES_CLOSE,
         categories: list[Category] | None = None,
+        discount_codes: list[DiscountCode] = discount_codes,
     ) -> Event:
         return Event(
             name,
@@ -73,6 +85,7 @@ def make_event(clock: FakeClock, standard_categories: list[Category]) -> EventFa
             sales_close=sales_close,
             clock=clock,
             categories=(standard_categories if categories is None else categories),
+            discount_codes=discount_codes,
         )
 
     return _make_event

@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -6,9 +7,11 @@ from enum import Enum
 from event_booking.clock import Clock
 from event_booking.errors import (
     AlreadyHeldError,
+    DiscountRejectedError,
     DuplicateCategoryError,
     DuplicateSeatCategoryError,
     DuplicateSeatError,
+    RejectionReason,
     SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
@@ -121,6 +124,7 @@ class Event:
         sales_close: datetime,
         clock: Clock,
         categories: list[Category],
+        discount_codes: list[DiscountCode],
     ) -> None:
         self._validate(name, starts_at, sales_open, sales_close)
         self.name = name
@@ -134,6 +138,8 @@ class Event:
         self._check_duplicate_categories(categories)
         self._categories = categories
         self._assign_categories()
+        self._discount_codes = {c.label: c for c in discount_codes}
+        self._redeemed: dict[str, list[str]] = {}
 
     @staticmethod
     def _validate(
@@ -232,6 +238,34 @@ class Event:
             raise TypeError(f"price {price} must be a Money")
         self._find_category(name).price = price
 
+    def _is_redeemable(self, code: str, customer: str) -> bool:
+        redeemed_by_customer = self._redeemed.get(customer, [])
+        return code not in redeemed_by_customer
+
+    def _count_code_usage(self, code: str) -> int:
+        used_codes = []
+        for i in self._redeemed.values():
+            used_codes.extend(i)
+        return Counter(used_codes).get(code, 0)
+
+    def redeem_code(self, code: str, customer: str) -> None:
+        discount_code: DiscountCode | None = self._discount_codes.get(code)
+        if not discount_code:
+            raise DiscountRejectedError(reason=RejectionReason.NOT_FOUND)
+        if discount_code.expires_at and discount_code.expires_at < self._clock.now():
+            raise DiscountRejectedError(reason=RejectionReason.EXPIRED)
+
+        if self._is_redeemable(discount_code.label, customer):
+            self._redeemed.setdefault(customer, [])
+            self._redeemed[customer].append(discount_code.label)
+        else:
+            raise DiscountRejectedError(reason=RejectionReason.ALREADY_USED)
+
+        if discount_code.max_uses and discount_code.max_uses < self._count_code_usage(
+            discount_code.label
+        ):
+            raise DiscountRejectedError(reason=RejectionReason.USED_UP)
+
 
 class DiscountKind(Enum):
     PERCENT = "percent"
@@ -243,6 +277,8 @@ class DiscountCode:
     label: str
     value: Decimal
     kind: DiscountKind
+    expires_at: datetime | None = None
+    max_uses: int | None = None
 
 
 @dataclass(frozen=True)

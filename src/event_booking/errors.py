@@ -1,3 +1,6 @@
+from enum import Enum
+
+
 class DuplicateSeatError(Exception):
     pass
 
@@ -32,3 +35,16 @@ class UncategorisedSeatError(Exception):
 
 class DuplicateSeatCategoryError(Exception):
     pass
+
+
+class RejectionReason(Enum):
+    EXPIRED = "expired"
+    USED_UP = "used_up"
+    NOT_FOUND = "not_found"
+    ALREADY_USED = "already_used"
+
+
+class DiscountRejectedError(Exception):
+    def __init__(self, reason: RejectionReason) -> None:
+        super().__init__(f"discount code rejected: {reason.value}")
+        self.reason = reason
