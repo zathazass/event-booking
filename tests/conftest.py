@@ -31,6 +31,11 @@ def clock() -> FakeClock:
 
 
 @pytest.fixture
+def now() -> datetime:
+    return EVENT_SALES_OPEN
+
+
+@pytest.fixture
 def discount_codes() -> list[DiscountCode]:
     return [EXPIRED5, ONEUSE, SAVE10]
 

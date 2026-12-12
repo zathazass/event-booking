@@ -19,6 +19,11 @@ from event_booking.errors import (
     UncategorisedSeatError,
 )
 from event_booking.money import Money
+from event_booking.pricing_strategy import (
+    FlatStrategy,
+    PercentStrategy,
+    PricingStrategy,
+)
 
 # from event_booking.money import Money
 
@@ -291,6 +296,13 @@ class DiscountCode:
             return False
         return used >= self.max_uses
 
+    def strategy(self) -> PricingStrategy:
+        if self.kind == DiscountKind.PERCENT:
+            return PercentStrategy(self.value)
+        if self.kind == DiscountKind.FLAT:
+            return FlatStrategy(self.value)
+        raise ValueError(f"no strategy for {self.kind}")
+
 
 @dataclass(frozen=True)
 class PriceBreakdown:
@@ -301,7 +313,7 @@ class PriceBreakdown:
 
 
 def price_order(
-    ticket_prices: list[Money], code: DiscountCode | None
+    ticket_prices: list[Money], code: DiscountCode | None, now: datetime
 ) -> PriceBreakdown:
     if not ticket_prices:
         raise ValueError("ticket_prices are empty")
@@ -310,12 +322,8 @@ def price_order(
     fees = Money(BOOKING_FEE, currency) * len(ticket_prices)
     tickets_sum = sum(ticket_prices, start=zero)
     discounts = zero
-    if code and code.kind == DiscountKind.PERCENT:
-        discounts = sum(
-            [ticket.percentage(code.value) for ticket in ticket_prices], start=zero
-        )
-    elif code and code.kind == DiscountKind.FLAT:
-        discounts = Money(code.value, currency)
+    if code:
+        discounts = code.strategy().discount(ticket_prices, now)
 
     if discounts > tickets_sum:
         discounts = tickets_sum
