@@ -29,6 +29,10 @@ class DuplicateCategoryError(Exception):
     pass
 
 
+class CategoryNotFoundError(Exception):
+    pass
+
+
 class UncategorisedSeatError(Exception):
     pass
 

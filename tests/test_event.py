@@ -16,7 +16,7 @@ from event_booking.errors import (
     SeatUnavailableError,
     UncategorisedSeatError,
 )
-from event_booking.event import Category, Event, price_order
+from event_booking.event import Category, DiscountCode, DiscountKind, Event, price_order
 from event_booking.money import Money
 from tests.conftest import EventFactory
 from tests.support.clock import FakeClock
@@ -29,7 +29,6 @@ from tests.support.data import (
     EVENT_SALES_OPEN,
     FREE,
     HOLD_DURATION,
-    IST,
     REGULAR_CATEGORY_NAME,
     SAVE10,
     VIP_CATEGORY_NAME,
@@ -500,8 +499,6 @@ def test_t4_9_redeem_unknown_code_is_rejected(event: Event) -> None:
 
 
 def test_t4_9_redeem_expired_code_is_rejected(event: Event) -> None:
-    event._clock.set(datetime(2026, 12, 1, 12, 0, tzinfo=IST))  # type: ignore
-
     with pytest.raises(DiscountRejectedError) as exc_info:
         event.redeem_code("EXPIRED5", ALICE)
     assert exc_info.value.reason == RejectionReason.EXPIRED
@@ -530,3 +527,32 @@ def test_t4_10_code_once_per_customer(event: Event) -> None:
     with pytest.raises(DiscountRejectedError) as exc_info:
         event.redeem_code("SAVE10", ALICE)
     assert exc_info.value.reason == RejectionReason.ALREADY_USED
+
+
+def test_t4_9_unlimited_discount_usage_max_uses_0(event: Event) -> None:
+    event.redeem_code("SAVE10", ALICE)
+    event.redeem_code("SAVE10", BOB)
+
+
+def test_code_without_max_uses_is_unlimited(event: Event) -> None:
+    for customer in ["c1@example.com", "c2@example.com", "c3@example.com"]:
+        assert event.redeem_code("SAVE10", customer).label == "SAVE10"
+
+
+@pytest.mark.parametrize(
+    ("max_uses", "used", "expected"),
+    [
+        (None, 100, False),
+        (0, 100, False),
+        (1, 0, False),
+        (1, 1, True),
+        (3, 2, False),
+        (3, 3, True),
+    ],
+)
+def test_discount_code_is_exhausted(
+    max_uses: int | None, used: int, expected: bool
+) -> None:
+    code = DiscountCode("X", Decimal("10"), DiscountKind.PERCENT, max_uses=max_uses)
+
+    assert code.is_exhausted(used) is expected

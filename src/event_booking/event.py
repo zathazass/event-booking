@@ -7,6 +7,7 @@ from enum import Enum
 from event_booking.clock import Clock
 from event_booking.errors import (
     AlreadyHeldError,
+    CategoryNotFoundError,
     DiscountRejectedError,
     DuplicateCategoryError,
     DuplicateSeatCategoryError,
@@ -70,10 +71,12 @@ class Seat:
             raise AlreadyHeldError(f"seat {self.label} is already held")
         if self._status == SeatStatus.BOOKED or self._is_hold_active(now):
             raise SeatUnavailableError(f"seat {self.label} is unavailable")
+        price = self.price
         self._status = SeatStatus.HELD
         self._owner = customer
-        self._expires_at = now + HOLD_DURATION
-        return Hold(self.label, self.owner, self.price, self.expires_at)  # type: ignore
+        expires_at = now + HOLD_DURATION
+        self._expires_at = expires_at
+        return Hold(self.label, customer, price, expires_at)
 
     def _is_hold_active(self, now: datetime) -> bool:
         return (
@@ -228,7 +231,7 @@ class Event:
         for category in self._categories:
             if category.name == name:
                 return category
-        raise ValueError(f"category {name} is invalid")
+        raise CategoryNotFoundError(f"category {name} is invalid")
 
     def get_category_price(self, name: str) -> Money:
         return self._find_category(name).price
@@ -248,23 +251,26 @@ class Event:
             used_codes.extend(i)
         return Counter(used_codes).get(code, 0)
 
-    def redeem_code(self, code: str, customer: str) -> None:
+    def redeem_code(self, code: str, customer: str) -> DiscountCode:
+        # Order of checks (first match wins):
+        # 1. not found  2. expired  3. already used by this customer  4. used up
+        # A customer who already used a code is told ALREADY_USED even if the code
+        # is now used up, because that reason is more specific to them.
         discount_code: DiscountCode | None = self._discount_codes.get(code)
         if not discount_code:
             raise DiscountRejectedError(reason=RejectionReason.NOT_FOUND)
-        if discount_code.expires_at and discount_code.expires_at < self._clock.now():
+        if discount_code.expires_at and self._clock.now() >= discount_code.expires_at:
             raise DiscountRejectedError(reason=RejectionReason.EXPIRED)
 
         if not self._is_redeemable(discount_code.label, customer):
             raise DiscountRejectedError(reason=RejectionReason.ALREADY_USED)
 
-        if discount_code.max_uses and discount_code.max_uses <= self._count_code_usage(
-            discount_code.label
-        ):
+        if discount_code.is_exhausted(self._count_code_usage(discount_code.label)):
             raise DiscountRejectedError(reason=RejectionReason.USED_UP)
 
         self._redeemed.setdefault(customer, [])
         self._redeemed[customer].append(discount_code.label)
+        return discount_code
 
 
 class DiscountKind(Enum):
@@ -279,6 +285,11 @@ class DiscountCode:
     kind: DiscountKind
     expires_at: datetime | None = None
     max_uses: int | None = None
+
+    def is_exhausted(self, used: int) -> bool:
+        if self.max_uses is None or self.max_uses == 0:
+            return False
+        return used >= self.max_uses
 
 
 @dataclass(frozen=True)

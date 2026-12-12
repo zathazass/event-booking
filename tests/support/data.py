@@ -29,13 +29,13 @@ BOOKING_TIME = EVENT_SALES_OPEN + timedelta(hours=2)
 HOLD_DURATION = timedelta(minutes=10)
 
 # Discount Codes
-SAVE10 = DiscountCode("SAVE10", Decimal("10.00"), DiscountKind.PERCENT)
-FREE = DiscountCode("SAVE10", Decimal("100.00"), DiscountKind.PERCENT)
+SAVE10 = DiscountCode("SAVE10", Decimal("10.00"), DiscountKind.PERCENT, max_uses=0)
+FREE = DiscountCode("FREE", Decimal("100.00"), DiscountKind.PERCENT, max_uses=0)
 BIG5000 = DiscountCode("BIG5000", Decimal("5000.00"), DiscountKind.FLAT)
 EXPIRED5 = DiscountCode(
     "EXPIRED5",
     Decimal("5"),
     DiscountKind.PERCENT,
-    datetime(2026, 12, 1, 10, 0, tzinfo=IST),
+    datetime(2026, 11, 30, 23, 59, tzinfo=IST),
 )
 ONEUSE = DiscountCode("ONEUSE", Decimal("25"), DiscountKind.PERCENT, max_uses=1)
