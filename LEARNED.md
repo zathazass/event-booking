@@ -66,3 +66,36 @@
 14. Order of checks matters: the specific error (`AlreadyHeldError`) before the general one (`SeatUnavailableError`).
 15. Make state checks depend on time (`_is_hold_active(now)`), or an expired hold will still block its owner.
 16. Use `grep` (and ruff `DTZ`) to enforce "no real time in code".
+
+## Day 4 (6,7,8,11,12 -12-2026)
+
+1. Build dependencies first: `Money`, then categories and prices, then discount codes. Start with the tests nothing else depends on.
+2. Money is a frozen dataclass with `Decimal` only; floats, ints and bools are rejected with `TypeError`.
+3. Always `Decimal("0.1")` from a string, never `Decimal(0.1)`.
+4. Value objects (`Money`) get value equality; entities (`Seat`) keep identity.
+5. Return `NotImplemented` from operators for unsupported types, so Python raises a clean `TypeError`; use `other: object` in the signature.
+6. A negative test that passes before you write code is suspicious; check which line actually raised (a missing constructor argument raised a `TypeError` that matched by accident).
+7. Money guards (`+`, `-`, `>`) raise `CurrencyMismatchError` for different currencies.
+8. `Money * Money` is meaningless; multiply only by a plain `int`, and reject `bool` explicitly.
+9. Round with `quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`, once, at the end.
+10. Pick a rounding test value that separates half-up from half-even (0.125 gives 0.13 vs 0.12).
+11. Round a percent discount once on the total, not per ticket; pin it with a test (three tickets at 999 and 12.5% give 374.63).
+12. A method name beats an operator when the meaning is ambiguous (`percentage()` instead of `/`).
+13. Assert literal expected values from the PDF, never values computed by the code under test.
+14. Keep an independent copy of constants in `data.py` for tests, so a wrong production value cannot pass silently.
+15. Price belongs to the event's category, not to the seat or a global constant (Akila and Rahul charge differently).
+16. Introduce a new constructor argument gradually: optional first, required last; commit after every green step.
+17. Validate everything first, then mutate; a failed constructor must not leave seats half-assigned.
+18. A `Hold` is a frozen record, so the price is locked by construction (T4.5); the seat's live price can still change.
+19. In T4.5 also assert the live price moved, otherwise a `set_category_price` that does nothing would pass.
+20. Compute anything that can raise (like `price`) before changing state.
+21. Separate pricing from holding: `price_order` is a pure function returning a `PriceBreakdown`.
+22. Order of calculation: tickets, minus discount (capped at the tickets total), plus fees; fees are never discounted (T4.7).
+23. Use `Enum` for reasons (`RejectionReason`) and assert `exc_info.value.reason`, not message text.
+24. Order of checks is a decision: not found, expired, already used, used up; write it in a comment and protect it with tests.
+25. Expiry boundary matches holds: expired when `now >= expires_at`.
+26. Keep a rule in one place: `DiscountCode.is_exhausted(used)` handles `None` or `0` meaning unlimited, and satisfies mypy narrowing.
+27. Parametrize tests that share a behaviour (`pytest.param(..., id="float")`) so each failing case is reported separately.
+28. Name tests `subject_situation_result`; use a T-id only when the test maps to a PDF row.
+29. Mutation check: change one thing, predict which test fails, confirm, then `git restore`.
+30. Don't over-build: no strategies (Day 5) and no multi-seat bookings (Day 6) yet.
