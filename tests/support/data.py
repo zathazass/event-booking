@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from event_booking.event import DiscountCode
 from event_booking.pricing_strategy import (
     EarlyBirdStrategy,
+    FirstFreeStrategy,
     FlatStrategy,
     PercentStrategy,
 )
@@ -47,3 +48,4 @@ ONEUSE = DiscountCode("ONEUSE", PercentStrategy(Decimal("25")), max_uses=1)
 EARLY_BIRD = DiscountCode(
     "EARLY_BIRD", EarlyBirdStrategy(Decimal("20"), EARLY_BIRD_CUTOFF), max_uses=0
 )
+FIRST_FREE = DiscountCode("FIRST_FREE", FirstFreeStrategy(), max_uses=1)

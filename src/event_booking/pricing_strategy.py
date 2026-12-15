@@ -39,3 +39,9 @@ class EarlyBirdStrategy:
             return zero
         total = sum(ticket_prices, start=zero)
         return total.percentage(self.percent)
+
+
+@dataclass(frozen=True)
+class FirstFreeStrategy:
+    def discount(self, ticket_prices: list[Money], now: datetime) -> Money:
+        return ticket_prices[0]

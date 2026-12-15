@@ -33,6 +33,7 @@ from tests.support.data import (
     EARLY_BIRD_CUTOFF,
     EVENT_SALES_CLOSE,
     EVENT_SALES_OPEN,
+    FIRST_FREE,
     FREE,
     HOLD_DURATION,
     REGULAR_CATEGORY_NAME,
@@ -599,3 +600,10 @@ def test_t5_4_early_bird_at_cutoff(event: Event, clock: FakeClock) -> None:
 
     assert price.discount == Money(Decimal("0"), "INR")
     assert price.tickets - price.discount == Money(Decimal("1000"), "INR")
+
+
+def test_t5_5_new_strategy_without_edits(event: Event, clock: FakeClock) -> None:
+    ticket_prices = [event.price_for("A3")]
+    price = price_order(ticket_prices, FIRST_FREE, clock.now())
+
+    assert price.discount == Money(Decimal("1000"), "INR")
