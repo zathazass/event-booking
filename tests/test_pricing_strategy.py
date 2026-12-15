@@ -1,8 +1,13 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from event_booking.money import Money
-from event_booking.pricing_strategy import FlatStrategy, PercentStrategy
+from event_booking.pricing_strategy import (
+    EarlyBirdStrategy,
+    FlatStrategy,
+    PercentStrategy,
+)
+from tests.support.data import EARLY_BIRD_CUTOFF
 
 
 def test_percent_strategy_10_returns_200_for_2000(now: datetime) -> None:
@@ -40,3 +45,11 @@ def test_flat_strategy_returns_amount(now: datetime) -> None:
     assert FlatStrategy(Decimal("200")).discount(prices, now) == Money(
         Decimal("200"), "INR"
     )
+
+
+def test_early_bird_applies_before_cutoff() -> None:
+    strategy = EarlyBirdStrategy(Decimal("20"), EARLY_BIRD_CUTOFF)
+    prices = [Money(Decimal("1000"), "INR")]
+    now = EARLY_BIRD_CUTOFF - timedelta(minutes=1)
+
+    assert strategy.discount(prices, now) == Money(Decimal("200.00"), "INR")

@@ -16,8 +16,12 @@ from event_booking.errors import (
     SeatUnavailableError,
     UncategorisedSeatError,
 )
-from event_booking.event import Category, DiscountCode, DiscountKind, Event, price_order
+from event_booking.event import Category, DiscountCode, Event, price_order
 from event_booking.money import Money
+from event_booking.pricing_strategy import (
+    FlatStrategy,
+    PercentStrategy,
+)
 from tests.conftest import EventFactory
 from tests.support.clock import FakeClock
 from tests.support.data import (
@@ -25,6 +29,8 @@ from tests.support.data import (
     BIG5000,
     BOB,
     BOOKING_TIME,
+    EARLY_BIRD,
+    EARLY_BIRD_CUTOFF,
     EVENT_SALES_CLOSE,
     EVENT_SALES_OPEN,
     FREE,
@@ -555,14 +561,14 @@ def test_code_without_max_uses_is_unlimited(event: Event) -> None:
 def test_discount_code_is_exhausted(
     max_uses: int | None, used: int, expected: bool
 ) -> None:
-    code = DiscountCode("X", Decimal("10"), DiscountKind.PERCENT, max_uses=max_uses)
+    code = DiscountCode("X", PercentStrategy(Decimal("10")), max_uses=max_uses)
 
     assert code.is_exhausted(used) is expected
 
 
 def test_t5_1_flat_strategy(event: Event, now: datetime) -> None:
     ticket_prices = [event.price_for("A3"), event.price_for("A4")]
-    flat200 = DiscountCode("FLAT200", Decimal("200"), DiscountKind.FLAT)
+    flat200 = DiscountCode("FLAT200", FlatStrategy(Decimal("200")))
     price = price_order(ticket_prices, flat200, now)
 
     assert price.tickets == Money(Decimal("2000"), "INR")
@@ -575,3 +581,21 @@ def test_t5_2_percentage_strategy(event: Event, now: datetime) -> None:
     price = price_order(ticket_prices, SAVE10, now)
 
     assert price.discount == Money(Decimal("200"), "INR")
+
+
+def test_t5_3_early_bird_before_cutoff(event: Event, clock: FakeClock) -> None:
+    clock.set(EARLY_BIRD_CUTOFF - timedelta(minutes=1))
+    ticket_prices = [event.price_for("A3")]
+    price = price_order(ticket_prices, EARLY_BIRD, clock.now())
+
+    assert price.discount == Money(Decimal("200"), "INR")
+    assert price.tickets - price.discount == Money(Decimal("800"), "INR")
+
+
+def test_t5_4_early_bird_at_cutoff(event: Event, clock: FakeClock) -> None:
+    clock.set(EARLY_BIRD_CUTOFF)
+    ticket_prices = [event.price_for("A3")]
+    price = price_order(ticket_prices, EARLY_BIRD, clock.now())
+
+    assert price.discount == Money(Decimal("0"), "INR")
+    assert price.tickets - price.discount == Money(Decimal("1000"), "INR")

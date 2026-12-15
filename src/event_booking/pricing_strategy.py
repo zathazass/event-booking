@@ -26,3 +26,16 @@ class FlatStrategy:
 
     def discount(self, ticket_prices: list[Money], now: datetime) -> Money:
         return Money(self.amount, ticket_prices[0].currency)
+
+
+@dataclass(frozen=True)
+class EarlyBirdStrategy:
+    percent: Decimal
+    cutoff: datetime
+
+    def discount(self, ticket_prices: list[Money], now: datetime) -> Money:
+        zero = Money(Decimal("0"), ticket_prices[0].currency)
+        if now >= self.cutoff:
+            return zero
+        total = sum(ticket_prices, start=zero)
+        return total.percentage(self.percent)

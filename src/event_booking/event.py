@@ -20,8 +20,6 @@ from event_booking.errors import (
 )
 from event_booking.money import Money
 from event_booking.pricing_strategy import (
-    FlatStrategy,
-    PercentStrategy,
     PricingStrategy,
 )
 
@@ -286,8 +284,7 @@ class DiscountKind(Enum):
 @dataclass(frozen=True)
 class DiscountCode:
     label: str
-    value: Decimal
-    kind: DiscountKind
+    strategy: PricingStrategy
     expires_at: datetime | None = None
     max_uses: int | None = None
 
@@ -295,13 +292,6 @@ class DiscountCode:
         if self.max_uses is None or self.max_uses == 0:
             return False
         return used >= self.max_uses
-
-    def strategy(self) -> PricingStrategy:
-        if self.kind == DiscountKind.PERCENT:
-            return PercentStrategy(self.value)
-        if self.kind == DiscountKind.FLAT:
-            return FlatStrategy(self.value)
-        raise ValueError(f"no strategy for {self.kind}")
 
 
 @dataclass(frozen=True)
@@ -323,7 +313,7 @@ def price_order(
     tickets_sum = sum(ticket_prices, start=zero)
     discounts = zero
     if code:
-        discounts = code.strategy().discount(ticket_prices, now)
+        discounts = code.strategy.discount(ticket_prices, now)
 
     if discounts > tickets_sum:
         discounts = tickets_sum
