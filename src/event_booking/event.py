@@ -16,6 +16,7 @@ from event_booking.errors import (
     SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
+    TicketLimitExceededError,
     UncategorisedSeatError,
 )
 from event_booking.money import Money
@@ -27,14 +28,18 @@ from event_booking.pricing_strategy import (
 
 HOLD_DURATION = timedelta(minutes=10)
 BOOKING_FEE = Decimal("50.00")
+MAX_TICKET_LIMIT = 6
 
 
 @dataclass(frozen=True)
 class Hold:
-    seat_label: str
+    seat_label: list[str]
     customer: str
     price: Money
     expires_at: datetime
+
+    def __len__(self) -> int:
+        return len(self.seat_label)
 
 
 class SeatStatus(Enum):
@@ -79,7 +84,7 @@ class Seat:
         self._owner = customer
         expires_at = now + HOLD_DURATION
         self._expires_at = expires_at
-        return Hold(self.label, customer, price, expires_at)
+        return Hold([self.label], customer, price, expires_at)
 
     def _is_hold_active(self, now: datetime) -> bool:
         return (
@@ -198,8 +203,27 @@ class Event:
             raise SalesClosedError("sales closed")
         self.find_seat(label).book(customer)
 
-    def hold_seat(self, label: str, customer: str) -> Hold:
-        return self.find_seat(label).hold(customer, self._clock.now())
+    def hold_seat(self, label: str | list[str], customer: str) -> Hold:
+        if not label:
+            raise ValueError("seat label is required")
+        if isinstance(label, str):
+            return self.find_seat(label).hold(customer, self._clock.now())
+        seen: set[str] = set()
+        for i in label:
+            if i in seen:
+                raise DuplicateSeatError(f"seat {i} is duplicated")
+            seen.add(i)
+        if len(label) > MAX_TICKET_LIMIT:
+            raise TicketLimitExceededError(f"{MAX_TICKET_LIMIT} seats at a time")
+        holds = [self.find_seat(i).hold(customer, self._clock.now()) for i in label]
+        zero = Money(Decimal("0"), holds[0].price.currency)
+        expires_at = holds[0].expires_at
+        return Hold(
+            [i.seat_label[0] for i in holds],
+            customer,
+            sum([i.price for i in holds], start=zero),
+            expires_at,
+        )
 
     @staticmethod
     def _check_duplicate_categories(categories: list[Category]) -> None:

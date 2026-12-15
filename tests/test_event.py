@@ -14,6 +14,7 @@ from event_booking.errors import (
     SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
+    TicketLimitExceededError,
     UncategorisedSeatError,
 )
 from event_booking.event import Category, DiscountCode, Event, price_order
@@ -607,3 +608,40 @@ def test_t5_5_new_strategy_without_edits(event: Event, clock: FakeClock) -> None
     price = price_order(ticket_prices, FIRST_FREE, clock.now())
 
     assert price.discount == Money(Decimal("1000"), "INR")
+
+
+def test_t6_1_hold_three_seats(event: Event) -> None:
+    alice_holds = event.hold_seat(["A3", "A4", "A5"], ALICE)
+
+    assert len(alice_holds) == 3
+    assert alice_holds.seat_label[0] == "A3"
+    assert alice_holds.seat_label[1] == "A4"
+    assert alice_holds.seat_label[2] == "A5"
+
+
+def test_t6_2_all_or_nothing(event: Event) -> None:
+    event.hold_seat(["A3", "A4", "A5"], ALICE)
+
+    with pytest.raises(SeatUnavailableError, match="A4"):
+        event.hold_seat(["A4", "A6"], BOB)
+
+
+def test_t6_3_six_ticket_limit(event: Event) -> None:
+    with pytest.raises(TicketLimitExceededError, match="6 seats"):
+        event.hold_seat(["A3", "A4", "A5", "A6", "A7", "A8", "A9"], ALICE)
+
+
+def test_t6_4_expired_holds_do_not_count(event: Event, clock: FakeClock) -> None:
+    event.hold_seat(["A3", "A4", "A5", "A6", "A7", "A8"], ALICE)
+    clock.advance(minutes=10, seconds=0)
+    event.hold_seat(["A4", "A5", "A6", "A7", "A8", "A9"], ALICE)
+
+
+def test_t6_5_duplicate_seat_in_request(event: Event) -> None:
+    with pytest.raises(DuplicateSeatError, match="A3"):
+        event.hold_seat(["A3", "A4", "A3"], ALICE)
+
+
+def test_t6_6_empty_request(event: Event) -> None:
+    with pytest.raises(ValueError, match="seat label is required"):
+        event.hold_seat([], ALICE)

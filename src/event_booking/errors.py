@@ -52,3 +52,7 @@ class DiscountRejectedError(Exception):
     def __init__(self, reason: RejectionReason) -> None:
         super().__init__(f"discount code rejected: {reason.value}")
         self.reason = reason
+
+
+class TicketLimitExceededError(Exception):
+    pass
