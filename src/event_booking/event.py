@@ -160,7 +160,7 @@ class Event:
         self.starts_at = starts_at
         self.venue = venue
         self._check_duplicate_seats(seats)
-        self.seats = self._index_seats(seats)
+        self._seats = self._index_seats(seats)
         self.sales_start = sales_start
         self.sales_end = sales_end
         self._clock = clock
@@ -205,8 +205,12 @@ class Event:
     def _index_seats(seats: list[Seat]) -> dict[str, Seat]:
         return {seat.label: seat for seat in seats}
 
+    @property
+    def seats(self) -> dict[str, Seat]:
+        return self._seats
+
     def find_seat(self, label: str) -> Seat:
-        seat = self.seats.get(label)
+        seat = self._seats.get(label)
         if seat is None:
             raise SeatNotFoundError(f"seat {label} not found")
         return seat
@@ -257,7 +261,7 @@ class Event:
             )
 
     def _count_active_holds(self, customer: str, now: datetime) -> int:
-        return sum(seat.is_held_by(customer, now) for seat in self.seats.values())
+        return sum(seat.is_held_by(customer, now) for seat in self._seats.values())
 
     @staticmethod
     def _check_duplicate_categories(categories: list[Category]) -> None:
@@ -271,7 +275,7 @@ class Event:
         covered: set[str] = set()
         for category in self._categories:
             for label in sorted(category.seat_labels):
-                if label not in self.seats:
+                if label not in self._seats:
                     raise SeatNotFoundError(
                         f"category {category.name} names unknown seat {label}"
                     )
@@ -280,8 +284,8 @@ class Event:
                         f"seat {label} is in more than one category"
                     )
                 covered.add(label)
-                self.seats[label]._assign_category(category)
-        missing = sorted(set(self.seats) - covered)
+                self._seats[label]._assign_category(category)
+        missing = sorted(set(self._seats) - covered)
         if missing:
             raise UncategorisedSeatError(f"seats without a category: {missing}")
 
