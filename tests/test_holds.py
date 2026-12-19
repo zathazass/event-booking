@@ -1,3 +1,5 @@
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -5,6 +7,7 @@ import pytest
 from event_booking.errors import (
     AlreadyHeldError,
     DuplicateSeatError,
+    SalesClosedError,
     SeatUnavailableError,
     TicketLimitExceededError,
 )
@@ -14,6 +17,7 @@ from tests.support.clock import FakeClock
 from tests.support.data import (
     ALICE,
     BOB,
+    EVENT_SALES_END,
     EVENT_SALES_START,
     HOLD_DURATION,
 )
@@ -183,3 +187,41 @@ def test_t6_5_duplicate_seat_in_request_rejected(event: Event) -> None:
 def test_t6_6_empty_request_rejected(event: Event) -> None:
     with pytest.raises(ValueError, match="seat label is required"):
         event.hold_seats([], ALICE)
+
+
+HoldCall = Callable[[Event], object]
+HOLD_ONE: HoldCall = lambda e: e.hold_seat("A1", ALICE)  # noqa: E731
+HOLD_MANY: HoldCall = lambda e: e.hold_seats(["A1", "A2"], ALICE)  # noqa: E731
+
+
+@pytest.mark.parametrize("hold", [HOLD_ONE, HOLD_MANY], ids=["single", "multi"])
+@pytest.mark.parametrize(
+    ("moment", "match"),
+    [
+        pytest.param(
+            EVENT_SALES_START - timedelta(seconds=1), "sales open", id="before_start"
+        ),
+        pytest.param(EVENT_SALES_END, "sales closed", id="at_end"),
+    ],
+)
+def test_hold_outside_sales_window_rejected(
+    event: Event, clock: FakeClock, hold: HoldCall, moment: datetime, match: str
+) -> None:
+    clock.set(moment)
+    before = snapshot_event(event)
+
+    with pytest.raises(SalesClosedError, match=match):
+        hold(event)
+
+    assert snapshot_event(event) == before
+
+
+@pytest.mark.parametrize("hold", [HOLD_ONE, HOLD_MANY], ids=["single", "multi"])
+def test_hold_allowed_one_second_before_sales_end(
+    event: Event, clock: FakeClock, hold: HoldCall
+) -> None:
+    clock.set(EVENT_SALES_END - timedelta(seconds=1))
+
+    hold(event)
+
+    assert event.find_seat("A1").owner == ALICE

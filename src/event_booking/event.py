@@ -228,24 +228,31 @@ class Event:
     def book_seat(self, label: str, customer: str, now: datetime) -> None:
         if now.tzinfo is None:
             raise ValueError("now must be timezone-aware")
+        self._check_sales_open(now)
+        self.find_seat(label).book(customer)
+
+    def _check_sales_open(self, now: datetime) -> None:
+        # BR-6: tickets can only be held or bought while sales_start <= now < sales_end
         if now < self.sales_start:
             raise SalesClosedError(f"sales open at {self.sales_start.isoformat()}")
         if now >= self.sales_end:
             raise SalesClosedError("sales closed")
-        self.find_seat(label).book(customer)
 
     def hold_seat(self, label: str, customer: str) -> Hold:
         now = self._clock.now()
+        self._check_sales_open(now)
         self._check_ticket_limit(customer, 1, now)
         return self.find_seat(label).hold(customer, now)
 
     def hold_seats(self, labels: list[str], customer: str) -> Booking:
         # Order of checks (first match wins):
-        # 1. empty  2. duplicates  3. ticket limit  4. unknown seat  5. availability
+        # 1. empty  2. duplicates  3. sales window  4. ticket limit
+        # 5. unknown seat  6. availability
         if not labels:
             raise ValueError("seat label is required")
         self._check_duplicate_labels(labels)
         now = self._clock.now()
+        self._check_sales_open(now)
         self._check_ticket_limit(customer, len(labels), now)
         seats = [self.find_seat(label) for label in labels]
         for seat in seats:
