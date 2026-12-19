@@ -115,7 +115,7 @@
 11. `PriceBreakdown.tickets` is the undiscounted sum; assert `discount == 200` and `tickets - discount == 800` (T5.3), not `tickets == 800`.
 12. Test strategies directly as well as through `price_order`; a direct test points at the broken piece faster.
 13. `price_order` still caps the discount at the tickets total, whatever the strategy returns; the cap lives in one place, not in every strategy.
-14. Delete dead code after a refactor (`DiscountKind` is still left over).
+14. Delete dead code after a refactor (`DiscountKind` was removed on Day 7).
 15. Open design note: early bird is automatic by date, not a typed code; modelled as a `DiscountCode` for now, revisit when pricing is wired into holds (stack with a code, or larger wins?).
 
 ## Day 6 (15,19 -12-2026)
@@ -133,4 +133,31 @@
 11. Add a guard test for the opposite mistake (Bob is not blocked by Alice's holds) so a fix can't over-correct.
 12. Mutation checks: `<` to `<=` kills the exact-expiry tests; dropping `active +` kills T6.3 and the 9:59 test.
 13. `make check` must run pytest; prove it by breaking a test and watching it go red.
-14. Open design debt: `hold_seat(str | list[str])` and `Hold.seat_label: list[str]` should become `hold_seats(...) -> Booking` with the total from `price_order` (₹3,150 for A3 to A5).
+14. ~~Open design debt~~ Resolved on Day 7: `hold_seat(label) -> Hold` for one seat, `hold_seats(labels) -> Booking` for many; `Booking.price` comes from `price_order` and is locked at hold time (₹3,150 for A3 to A5).
+15. A rule must hold on every path: the 6-ticket limit (BR-4) first applied only to `hold_seats`; a single `hold_seat` let a 7th seat through until a test proved it.
+
+## Day 7 (19-12-2026) — Review day
+
+1. A review day builds no features: it measures what exists against coverage, complexity, glossary and readability (T7.1 to T7.4).
+2. Coverage (T7.1) was 99%, but the missing lines mattered: `CategoryNotFoundError` had never been raised by any test.
+3. A test written after the code passes first time; prove it with a mutation (return the first category instead of raising) before trusting it.
+4. A "changes nothing" assert guards a different bug from the `raises`: code that mutates first and validates after.
+5. McCabe complexity counts the paths through a function (+1 per `if`, `for`, `while`, `except`); roughly the minimum number of tests to cover it.
+6. Turn the rule on before refactoring (ruff `C90`, `max-complexity = 8`) so the check goes red first and stays enforced.
+7. Repeated `if` pairs are a helper waiting to be written: `_require_aware(field, value)` took `_validate` from 9 to 3.
+8. A helper that returns its narrowed value (`datetime`, not `datetime | None`) lets mypy trust the result.
+9. A guard turns a confusing crash into a clear error: without the `tzinfo` check, Python raised `TypeError` when comparing naive and aware datetimes.
+10. Use the glossary's words in code (T7.3): `sales_start`/`sales_end`, not `sales_open`/`sales_close`; rename identifiers, keep plain-English messages.
+11. mypy strict makes a rename safe: any missed reference fails as an unknown attribute or keyword.
+12. A boundary needs its own test: "end before start" can't tell `>` from `>=`; only `start == end` can (zero-length window now rejected).
+13. A multi-seat hold is a `Booking` (glossary: "Booking in state HELD"); one `Hold` per seat inside it, price from `price_order`, locked at hold time (BR-5).
+14. A `str | list[str]` parameter usually hides two methods; splitting into `hold_seat` and `hold_seats` made each simpler to read and test.
+15. Follow the PDF's scenario exactly: T6.2 with Bob on A4 and Alice asking A3, A4, A5 is stronger than my version, because A3 comes before the bad seat.
+16. Every path must enforce a rule: once split, `hold_seat` needed `_check_ticket_limit(customer, 1, now)` too.
+17. Check order is a decision even inside one method: the limit now fires before `AlreadyHeldError` for a customer at 6.
+18. Test names should read as business rules (T7.4): subject, situation, outcome; T-ids only for real PDF rows; no typos.
+19. Split tests by topic (event, holds, money, pricing, discounts, category) so `pytest --collect-only` reads like chapters.
+20. Delete tests that add nothing: one with no assert, two exact duplicates.
+21. When moving many tests, compare the collected test list before and after (119 → 116, 0 missing, 0 unexpected).
+22. Shared test types live in `tests/support/types.py`, not `conftest.py`; tests should not import from conftest.
+23. When a mutation tool fails to restore (`[` in a sed pattern), check that no mutant lines are left before trusting the next result.

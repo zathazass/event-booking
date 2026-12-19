@@ -33,13 +33,24 @@ MAX_TICKET_LIMIT = 6
 
 @dataclass(frozen=True)
 class Hold:
-    seat_label: list[str]
+    seat_label: str
     customer: str
     price: Money
     expires_at: datetime
 
-    def __len__(self) -> int:
-        return len(self.seat_label)
+
+@dataclass(frozen=True)
+class Booking:
+    # One customer's seats for one event, all held together (BR-3).
+    # The price is computed once at hold time, so it is locked (BR-5).
+    customer: str
+    holds: tuple[Hold, ...]
+    expires_at: datetime
+    price: PriceBreakdown
+
+    @property
+    def seat_labels(self) -> tuple[str, ...]:
+        return tuple(hold.seat_label for hold in self.holds)
 
 
 class SeatStatus(Enum):
@@ -88,7 +99,7 @@ class Seat:
         self._owner = customer
         expires_at = now + HOLD_DURATION
         self._expires_at = expires_at
-        return Hold([self.label], customer, price, expires_at)
+        return Hold(self.label, customer, price, expires_at)
 
     def _is_hold_active(self, now: datetime) -> bool:
         return (
@@ -138,20 +149,20 @@ class Event:
         starts_at: datetime,
         venue: str,
         seats: list[Seat],
-        sales_open: datetime,
-        sales_close: datetime,
+        sales_start: datetime,
+        sales_end: datetime,
         clock: Clock,
         categories: list[Category],
         discount_codes: list[DiscountCode],
     ) -> None:
-        self._validate(name, starts_at, sales_open, sales_close)
+        self._validate(name, starts_at, sales_start, sales_end)
         self.name = name
         self.starts_at = starts_at
         self.venue = venue
         self._check_duplicate_seats(seats)
         self.seats = self._index_seats(seats)
-        self.sales_open = sales_open
-        self.sales_close = sales_close
+        self.sales_start = sales_start
+        self.sales_end = sales_end
         self._clock = clock
         self._check_duplicate_categories(categories)
         self._categories = categories
@@ -163,25 +174,24 @@ class Event:
     def _validate(
         name: str,
         starts_at: datetime | None,
-        sales_open: datetime | None,
-        sales_close: datetime | None,
+        sales_start: datetime | None,
+        sales_end: datetime | None,
     ) -> None:
         if not name or not name.strip():
             raise ValueError("name is required")
-        if starts_at is None:
-            raise ValueError("starts_at is required and should be datetime")
-        if starts_at.tzinfo is None:
-            raise ValueError("starts_at must be timezone-aware")
-        if sales_open is None:
-            raise ValueError("sales_open is required and should be datetime")
-        if sales_open.tzinfo is None:
-            raise ValueError("sales_open must be timezone-aware")
-        if sales_close is None:
-            raise ValueError("sales_close is required and should be datetime")
-        if sales_close.tzinfo is None:
-            raise ValueError("sales_close must be timezone-aware")
-        if sales_open > sales_close:
-            raise ValueError("sales_close not before sales_open")
+        Event._require_aware("starts_at", starts_at)
+        sales_start = Event._require_aware("sales_start", sales_start)
+        sales_end = Event._require_aware("sales_end", sales_end)
+        if sales_start >= sales_end:
+            raise ValueError("sales_start must be before sales_end")
+
+    @staticmethod
+    def _require_aware(field: str, value: datetime | None) -> datetime:
+        if value is None:
+            raise ValueError(f"{field} is required and should be datetime")
+        if value.tzinfo is None:
+            raise ValueError(f"{field} must be timezone-aware")
+        return value
 
     @staticmethod
     def _check_duplicate_seats(seats: list[Seat]) -> None:
@@ -204,41 +214,47 @@ class Event:
     def book_seat(self, label: str, customer: str, now: datetime) -> None:
         if now.tzinfo is None:
             raise ValueError("now must be timezone-aware")
-        if now < self.sales_open:
-            raise SalesClosedError(f"sales open at {self.sales_open.isoformat()}")
-        if now >= self.sales_close:
+        if now < self.sales_start:
+            raise SalesClosedError(f"sales open at {self.sales_start.isoformat()}")
+        if now >= self.sales_end:
             raise SalesClosedError("sales closed")
         self.find_seat(label).book(customer)
 
-    def hold_seat(self, label: str | list[str], customer: str) -> Hold:
-        if not label:
-            raise ValueError("seat label is required")
-        if isinstance(label, str):
-            return self.find_seat(label).hold(customer, self._clock.now())
-        seen: set[str] = set()
-        for i in label:
-            if i in seen:
-                raise DuplicateSeatError(f"seat {i} is duplicated")
-            seen.add(i)
+    def hold_seat(self, label: str, customer: str) -> Hold:
         now = self._clock.now()
-        active = self._count_active_holds(customer, now)
-        if active + len(label) > MAX_TICKET_LIMIT:
-            raise TicketLimitExceededError(
-                f"limit is {MAX_TICKET_LIMIT} tickets per customer; "
-                f"{active} held, {len(label)} requested"
-            )
-        seats = [self.find_seat(lbl) for lbl in label]
+        self._check_ticket_limit(customer, 1, now)
+        return self.find_seat(label).hold(customer, now)
+
+    def hold_seats(self, labels: list[str], customer: str) -> Booking:
+        # Order of checks (first match wins):
+        # 1. empty  2. duplicates  3. ticket limit  4. unknown seat  5. availability
+        if not labels:
+            raise ValueError("seat label is required")
+        self._check_duplicate_labels(labels)
+        now = self._clock.now()
+        self._check_ticket_limit(customer, len(labels), now)
+        seats = [self.find_seat(label) for label in labels]
         for seat in seats:
             seat.ensure_holdable(customer, now)
-        holds = [seat.hold(customer, now) for seat in seats]
-        zero = Money(Decimal("0"), holds[0].price.currency)
-        expires_at = holds[0].expires_at
-        return Hold(
-            [i.seat_label[0] for i in holds],
-            customer,
-            sum([i.price for i in holds], start=zero),
-            expires_at,
-        )
+        holds = tuple(seat.hold(customer, now) for seat in seats)
+        price = price_order([hold.price for hold in holds], None, now)
+        return Booking(customer, holds, now + HOLD_DURATION, price)
+
+    @staticmethod
+    def _check_duplicate_labels(labels: list[str]) -> None:
+        seen: set[str] = set()
+        for label in labels:
+            if label in seen:
+                raise DuplicateSeatError(f"seat {label} is duplicated")
+            seen.add(label)
+
+    def _check_ticket_limit(self, customer: str, requested: int, now: datetime) -> None:
+        active = self._count_active_holds(customer, now)
+        if active + requested > MAX_TICKET_LIMIT:
+            raise TicketLimitExceededError(
+                f"limit is {MAX_TICKET_LIMIT} tickets per customer; "
+                f"{active} held, {requested} requested"
+            )
 
     def _count_active_holds(self, customer: str, now: datetime) -> int:
         return sum(seat.is_held_by(customer, now) for seat in self.seats.values())
@@ -316,11 +332,6 @@ class Event:
         self._redeemed.setdefault(customer, [])
         self._redeemed[customer].append(discount_code.label)
         return discount_code
-
-
-class DiscountKind(Enum):
-    PERCENT = "percent"
-    FLAT = "flat"
 
 
 @dataclass(frozen=True)

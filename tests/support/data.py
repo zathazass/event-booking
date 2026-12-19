@@ -15,8 +15,8 @@ IST = ZoneInfo("Asia/Kolkata")
 EVENT_NAME = "Jazz Night"
 EVENT_VENUE = "Riverside Hall, Chennai"
 EVENT_STARTS_AT = datetime(2026, 12, 31, 20, 0, tzinfo=IST)
-EVENT_SALES_OPEN = datetime(2026, 12, 1, 10, 0, tzinfo=IST)
-EVENT_SALES_CLOSE = datetime(2026, 12, 31, 20, 0, tzinfo=IST)
+EVENT_SALES_START = datetime(2026, 12, 1, 10, 0, tzinfo=IST)
+EVENT_SALES_END = datetime(2026, 12, 31, 20, 0, tzinfo=IST)
 EARLY_BIRD_CUTOFF = datetime(2026, 12, 10, 0, 0, tzinfo=IST)
 
 SEAT_LABELS: list[str] = [f"A{n}" for n in range(1, 11)]
@@ -32,7 +32,7 @@ BOOKING_FEE = Decimal("50.00")
 ALICE = "alice@example.com"
 BOB = "bob@example.com"
 
-BOOKING_TIME = EVENT_SALES_OPEN + timedelta(hours=2)
+BOOKING_TIME = EVENT_SALES_START + timedelta(hours=2)
 HOLD_DURATION = timedelta(minutes=10)
 
 # Discount Codes
