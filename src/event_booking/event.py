@@ -135,11 +135,21 @@ class Seat:
         self._category = category
 
 
-@dataclass
 class Category:
-    name: str
-    price: Money
-    seat_labels: frozenset[str] = frozenset()
+    def __init__(
+        self, name: str, price: Money, seat_labels: frozenset[str] = frozenset()
+    ) -> None:
+        self.name = name
+        self._price = price
+        self.seat_labels = seat_labels
+
+    @property
+    def price(self) -> Money:
+        return self._price
+
+    def _change_price(self, price: Money) -> None:
+        # Called only by Event.set_category_price
+        self._price = price
 
 
 class Event:
@@ -304,7 +314,7 @@ class Event:
     def set_category_price(self, name: str, price: Money) -> None:
         if not isinstance(price, Money):
             raise TypeError(f"price {price} must be a Money")
-        self._find_category(name).price = price
+        self._find_category(name)._change_price(price)
 
     def _is_redeemable(self, code: str, customer: str) -> bool:
         redeemed_by_customer = self._redeemed.get(customer, [])
