@@ -100,6 +100,9 @@ class Seat:
     def _is_already_held(self, customer: str, now: datetime) -> bool:
         return self._is_hold_active(now) and self.owner == customer
 
+    def is_held_by(self, customer: str, now: datetime) -> bool:
+        return self._is_already_held(customer, now)
+
     @property
     def expires_at(self) -> datetime | None:
         return self._expires_at
@@ -217,9 +220,13 @@ class Event:
             if i in seen:
                 raise DuplicateSeatError(f"seat {i} is duplicated")
             seen.add(i)
-        if len(label) > MAX_TICKET_LIMIT:
-            raise TicketLimitExceededError(f"{MAX_TICKET_LIMIT} seats at a time")
         now = self._clock.now()
+        active = self._count_active_holds(customer, now)
+        if active + len(label) > MAX_TICKET_LIMIT:
+            raise TicketLimitExceededError(
+                f"limit is {MAX_TICKET_LIMIT} tickets per customer; "
+                f"{active} held, {len(label)} requested"
+            )
         seats = [self.find_seat(lbl) for lbl in label]
         for seat in seats:
             seat.ensure_holdable(customer, now)
@@ -232,6 +239,9 @@ class Event:
             sum([i.price for i in holds], start=zero),
             expires_at,
         )
+
+    def _count_active_holds(self, customer: str, now: datetime) -> int:
+        return sum(seat.is_held_by(customer, now) for seat in self.seats.values())
 
     @staticmethod
     def _check_duplicate_categories(categories: list[Category]) -> None:

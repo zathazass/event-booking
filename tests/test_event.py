@@ -633,15 +633,59 @@ def test_t6_2_all_or_nothing(event: Event) -> None:
     assert event.find_seat("A6").is_free
 
 
-def test_t6_3_six_ticket_limit(event: Event) -> None:
-    with pytest.raises(TicketLimitExceededError, match="6 seats"):
+def test_t6_3_six_ticket_limit_counts_active_holds(event: Event) -> None:
+    event.hold_seat(["A3", "A4", "A5", "A6"], ALICE)
+    before = snapshot_event(event)
+
+    with pytest.raises(TicketLimitExceededError, match="6 tickets"):
+        event.hold_seat(["A7", "A8", "A9"], ALICE)
+
+    assert snapshot_event(event) == before
+    second = event.hold_seat(["A7", "A8"], ALICE)
+    assert second.seat_label == ["A7", "A8"]
+
+
+def test_ticket_limit_single_request_over_six_refused(event: Event) -> None:
+    with pytest.raises(TicketLimitExceededError, match="6 tickets"):
         event.hold_seat(["A3", "A4", "A5", "A6", "A7", "A8", "A9"], ALICE)
+
+
+def test_ticket_limit_is_per_customer(event: Event) -> None:
+    event.hold_seat(["A3", "A4", "A5", "A6", "A7", "A8"], ALICE)
+
+    bob_holds = event.hold_seat(["A9", "A10"], BOB)
+
+    assert bob_holds.seat_label == ["A9", "A10"]
 
 
 def test_t6_4_expired_holds_do_not_count(event: Event, clock: FakeClock) -> None:
     event.hold_seat(["A3", "A4", "A5", "A6", "A7", "A8"], ALICE)
-    clock.advance(minutes=10, seconds=0)
-    event.hold_seat(["A4", "A5", "A6", "A7", "A8", "A9"], ALICE)
+    clock.advance(minutes=11)
+
+    later = event.hold_seat(["A1", "A2", "A9", "A10"], ALICE)
+
+    assert later.seat_label == ["A1", "A2", "A9", "A10"]
+
+
+def test_ticket_limit_hold_expired_exactly_at_ten_minutes(
+    event: Event, clock: FakeClock
+) -> None:
+    event.hold_seat(["A3", "A4", "A5", "A6", "A7", "A8"], ALICE)
+    clock.advance(minutes=10)
+
+    later = event.hold_seat(["A9"], ALICE)
+
+    assert later.seat_label == ["A9"]
+
+
+def test_ticket_limit_hold_still_counts_one_second_before_expiry(
+    event: Event, clock: FakeClock
+) -> None:
+    event.hold_seat(["A3", "A4", "A5", "A6", "A7", "A8"], ALICE)
+    clock.advance(minutes=9, seconds=59)
+
+    with pytest.raises(TicketLimitExceededError, match="6 tickets"):
+        event.hold_seat(["A9"], ALICE)
 
 
 def test_t6_5_duplicate_seat_in_request(event: Event) -> None:

@@ -99,3 +99,38 @@
 28. Name tests `subject_situation_result`; use a T-id only when the test maps to a PDF row.
 29. Mutation check: change one thing, predict which test fails, confirm, then `git restore`.
 30. Don't over-build: no strategies (Day 5) and no multi-seat bookings (Day 6) yet.
+
+## Day 5 (12,15 -12-2026)
+
+1. Strategy pattern: each discount rule is its own small class with one method, `discount(ticket_prices, now) -> Money`.
+2. `PricingStrategy` is a `Protocol`: strategies match it by shape, with no inheritance, just like `FakeClock` and `Clock`.
+3. Every strategy takes the same arguments (`now` included), even ones that ignore them; the caller should never need to know which strategy it holds.
+4. `DiscountCode` holds its strategy instead of `kind` + `value` + an `if` chain; the `if` chain had to change for every new rule.
+5. Refactor in small green steps with the Day 4 suite as the guard (T5.6): the old tests prove the behaviour did not move.
+6. Open/closed (T5.5): a new rule (`FirstFreeStrategy`) is added without editing `price_order`; check with `git diff --stat` that only new or test files changed.
+7. Strategies are frozen dataclasses: small value objects, safe to share between codes.
+8. `PercentStrategy` sums first, then rounds once; per-ticket rounding drifts (3 × ₹999 at 12.5% must give ₹374.63).
+9. Early bird applies only while `now < cutoff`; exactly at the cutoff it gives zero (T5.4), the same boundary rule as holds and codes.
+10. Time-based rules take `now` as a parameter, so tests pick the moment with the clock instead of waiting.
+11. `PriceBreakdown.tickets` is the undiscounted sum; assert `discount == 200` and `tickets - discount == 800` (T5.3), not `tickets == 800`.
+12. Test strategies directly as well as through `price_order`; a direct test points at the broken piece faster.
+13. `price_order` still caps the discount at the tickets total, whatever the strategy returns; the cap lives in one place, not in every strategy.
+14. Delete dead code after a refactor (`DiscountKind` is still left over).
+15. Open design note: early bird is automatic by date, not a typed code; modelled as a `DiscountCode` for now, revisit when pricing is wired into holds (stack with a code, or larger wins?).
+
+## Day 6 (15,19 -12-2026)
+
+1. "All or nothing" is a claim about state, not about the exception: after a refused call, assert the seats are unchanged (`snapshot_event` before and after).
+2. Put the failing item last in a test (`["A6", "A4"]`), so the code has a chance to do damage first; with the bad seat first, a broken loop still passes.
+3. Split "can I?" from "do it": `Seat.ensure_holdable` raises but never mutates; `Seat.hold` calls it first.
+4. A multi-object change runs in three phases: resolve (find every seat), validate (check every seat), apply (mutate every seat). Only the last phase changes anything.
+5. Resolving first also protects against unknown labels in the middle of a request.
+6. Read the clock once per operation (`now = self._clock.now()`) and pass it down, so every seat sees the same moment.
+7. The ticket limit is per customer across active holds, not per request: `active + requested > 6`.
+8. Expired holds stop counting automatically because counting reuses `_is_hold_active(now)`; one rule, one place.
+9. Test the limit at the boundary: at 9:59 the hold still counts, at exactly 10:00 it doesn't (`now < expires_at`).
+10. A test with no assert, or one that passes before the feature exists (old T6.4), proves nothing; make it able to fail.
+11. Add a guard test for the opposite mistake (Bob is not blocked by Alice's holds) so a fix can't over-correct.
+12. Mutation checks: `<` to `<=` kills the exact-expiry tests; dropping `active +` kills T6.3 and the 9:59 test.
+13. `make check` must run pytest; prove it by breaking a test and watching it go red.
+14. Open design debt: `hold_seat(str | list[str])` and `Hold.seat_label: list[str]` should become `hold_seats(...) -> Booking` with the total from `price_order` (₹3,150 for A3 to A5).
