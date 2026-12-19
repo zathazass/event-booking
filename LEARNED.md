@@ -161,3 +161,10 @@
 21. When moving many tests, compare the collected test list before and after (119 → 116, 0 missing, 0 unexpected).
 22. Shared test types live in `tests/support/types.py`, not `conftest.py`; tests should not import from conftest.
 23. When a mutation tool fails to restore (`[` in a sed pattern), check that no mutant lines are left before trusting the next result.
+
+### how to classify any new class
+
+1. Two with the same data: are they the same thing? Yes → **value object** (frozen). No → **entity**.
+2. Does it change over time and need tracking? Yes → **entity**.
+3. Do rules need several objects at once? → put them in an **aggregate**, and let only the root change them.
+4. Is it what you save and load? → that's your **aggregate** root, and it gets a repository.
