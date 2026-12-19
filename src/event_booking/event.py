@@ -74,11 +74,15 @@ class Seat:
     def owner(self) -> str | None:
         return self._owner
 
-    def hold(self, customer: str, now: datetime) -> Hold:
+    def ensure_holdable(self, customer: str, now: datetime) -> None:
+        # Raises if hold() would fail; never changes the seat.
         if self._is_already_held(customer, now):
             raise AlreadyHeldError(f"seat {self.label} is already held")
         if self._status == SeatStatus.BOOKED or self._is_hold_active(now):
             raise SeatUnavailableError(f"seat {self.label} is unavailable")
+
+    def hold(self, customer: str, now: datetime) -> Hold:
+        self.ensure_holdable(customer, now)
         price = self.price
         self._status = SeatStatus.HELD
         self._owner = customer
@@ -215,7 +219,11 @@ class Event:
             seen.add(i)
         if len(label) > MAX_TICKET_LIMIT:
             raise TicketLimitExceededError(f"{MAX_TICKET_LIMIT} seats at a time")
-        holds = [self.find_seat(i).hold(customer, self._clock.now()) for i in label]
+        now = self._clock.now()
+        seats = [self.find_seat(lbl) for lbl in label]
+        for seat in seats:
+            seat.ensure_holdable(customer, now)
+        holds = [seat.hold(customer, now) for seat in seats]
         zero = Money(Decimal("0"), holds[0].price.currency)
         expires_at = holds[0].expires_at
         return Hold(

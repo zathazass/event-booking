@@ -622,8 +622,15 @@ def test_t6_1_hold_three_seats(event: Event) -> None:
 def test_t6_2_all_or_nothing(event: Event) -> None:
     event.hold_seat(["A3", "A4", "A5"], ALICE)
 
+    before = snapshot_event(event)
     with pytest.raises(SeatUnavailableError, match="A4"):
-        event.hold_seat(["A4", "A6"], BOB)
+        event.hold_seat(["A6", "A4"], BOB)
+
+    after = snapshot_event(event)
+
+    assert before == after
+
+    assert event.find_seat("A6").is_free
 
 
 def test_t6_3_six_ticket_limit(event: Event) -> None:
