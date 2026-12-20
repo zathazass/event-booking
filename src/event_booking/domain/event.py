@@ -86,6 +86,10 @@ class Seat:
     def owner(self) -> str | None:
         return self._owner
 
+    @property
+    def status(self) -> SeatStatus:
+        return self._status
+
     def ensure_holdable(self, customer: str, now: datetime) -> None:
         # Raises if hold() would fail; never changes the seat.
         if self._is_already_held(customer, now):
@@ -134,6 +138,26 @@ class Seat:
         if not isinstance(category, Category):
             raise TypeError("category must be a Category")
         self._category = category
+
+    @classmethod
+    def restore(
+        cls,
+        label: str,
+        status: SeatStatus,
+        owner: str | None,
+        expires_at: datetime | None,
+    ) -> Seat:
+        if status == SeatStatus.FREE and (owner is not None and expires_at is not None):
+            raise ValueError("invalid seat state")
+        if status == SeatStatus.HELD and (owner is None or expires_at is None):
+            raise ValueError("invalid seat state")
+        if status == SeatStatus.BOOKED and (owner is None or expires_at is not None):
+            raise ValueError("invalid seat state")
+        seat = cls(label)
+        seat._status = status
+        seat._owner = owner
+        seat._expires_at = expires_at
+        return seat
 
 
 class Category:
@@ -221,6 +245,10 @@ class Event:
     @property
     def seats(self) -> dict[str, Seat]:
         return self._seats
+
+    @property
+    def categories(self) -> list[Category]:
+        return self._categories
 
     def find_seat(self, label: str) -> Seat:
         seat = self._seats.get(label)

@@ -4,7 +4,11 @@ from uuid import UUID
 
 import pytest
 
-from event_booking.adapters.repository import EventRepository, InMemoryEventRepository
+from event_booking.adapters.repository import (
+    DjangoEventRepository,
+    EventRepository,
+    InMemoryEventRepository,
+)
 from event_booking.domain.event import Category, DiscountCode, Event, Seat
 from event_booking.domain.money import Money
 from tests.support.clock import FakeClock
@@ -105,6 +109,9 @@ def event(make_event: EventFactory) -> Event:
     return make_event()
 
 
-@pytest.fixture
-def repo() -> EventRepository:
-    return InMemoryEventRepository()
+@pytest.fixture(params=["memory", "postgres"])
+def repo(request: pytest.FixtureRequest, clock: FakeClock) -> EventRepository:
+    if request.param == "memory":
+        return InMemoryEventRepository()
+    request.getfixturevalue("db")
+    return DjangoEventRepository(clock)
