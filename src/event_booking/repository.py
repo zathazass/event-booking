@@ -27,4 +27,4 @@ class InMemoryEventRepository:
         return self._events[event_id]
 
     def list(self) -> list[Event]:
-        raise NotImplementedError
+        return sorted(self._events.values(), key=lambda x: x.starts_at)

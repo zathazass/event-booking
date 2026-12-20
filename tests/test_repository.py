@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 import pytest
@@ -5,6 +6,7 @@ import pytest
 from event_booking.errors import EventNotFoundError
 from event_booking.event import Event
 from event_booking.repository import EventRepository
+from tests.support.data import IST
 from tests.support.snapshots import snapshot_event
 from tests.support.types import EventFactory
 
@@ -38,3 +40,27 @@ def test_t8_2_get_unknown_id(event: Event, repo: EventRepository) -> None:
     unknown_event_id = UUID("5f0c8a52-1d4e-4c8e-9a7b-2b6f3e9d1c40")
     with pytest.raises(EventNotFoundError, match="not found"):
         repo.get(unknown_event_id)
+
+
+def test_t8_3_list_sorted_by_start(
+    make_event: EventFactory, repo: EventRepository
+) -> None:
+    jazz = make_event()  # 31 Dec 20:00 (latest)
+    rock = make_event(
+        id=UUID("5f0c8a52-1d4e-4c8e-9a7b-2b6f3e9d1c40"),
+        name="Rock Night",
+        starts_at=datetime(2026, 12, 30, 20, 0, tzinfo=IST),
+    )
+    blues = make_event(
+        id=UUID("a3e1b7c4-6f2d-4e9a-8b5c-0d7f1e2a9c63"),
+        name="Blues Night",
+        starts_at=datetime(2026, 12, 29, 20, 0, tzinfo=IST),
+    )
+    # Neither insertion order nor its reverse is sorted, so only real sorting passes.
+    repo.add(rock)
+    repo.add(jazz)
+    repo.add(blues)
+
+    events = repo.list()
+
+    assert [e.name for e in events] == ["Blues Night", "Rock Night", "Jazz Night"]
