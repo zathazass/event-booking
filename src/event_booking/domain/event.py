@@ -5,8 +5,8 @@ from decimal import Decimal
 from enum import Enum
 from uuid import UUID
 
-from event_booking.clock import Clock
-from event_booking.errors import (
+from event_booking.domain.clock import Clock
+from event_booking.domain.errors import (
     AlreadyHeldError,
     CategoryNotFoundError,
     DiscountRejectedError,
@@ -20,12 +20,12 @@ from event_booking.errors import (
     TicketLimitExceededError,
     UncategorisedSeatError,
 )
-from event_booking.money import Money
-from event_booking.pricing_strategy import (
+from event_booking.domain.money import Money
+from event_booking.domain.pricing_strategy import (
     PricingStrategy,
 )
 
-# from event_booking.money import Money
+# from event_booking.domain.money import Money
 
 HOLD_DURATION = timedelta(minutes=10)
 BOOKING_FEE = Decimal("50.00")

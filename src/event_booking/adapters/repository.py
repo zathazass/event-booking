@@ -1,8 +1,8 @@
 from typing import Protocol
 from uuid import UUID
 
-from event_booking.errors import EventNotFoundError
-from event_booking.event import Event
+from event_booking.domain.errors import EventNotFoundError
+from event_booking.domain.event import Event
 
 
 class EventRepository(Protocol):

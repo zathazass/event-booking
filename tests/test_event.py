@@ -2,13 +2,13 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from event_booking.errors import (
+from event_booking.domain.errors import (
     DuplicateSeatError,
     SalesClosedError,
     SeatNotFoundError,
     SeatUnavailableError,
 )
-from event_booking.event import Event
+from event_booking.domain.event import Event
 from tests.support.data import (
     ALICE,
     BOB,

@@ -3,9 +3,9 @@ from uuid import UUID
 
 import pytest
 
-from event_booking.errors import EventNotFoundError
-from event_booking.event import Event
-from event_booking.repository import EventRepository
+from event_booking.adapters.repository import EventRepository
+from event_booking.domain.errors import EventNotFoundError
+from event_booking.domain.event import Event
 from tests.support.data import ALICE, EVENT_SALES_START, HOLD_DURATION, IST
 from tests.support.snapshots import snapshot_event
 from tests.support.types import EventFactory

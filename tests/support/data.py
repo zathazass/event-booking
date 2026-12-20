@@ -3,8 +3,8 @@ from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from event_booking.event import DiscountCode
-from event_booking.pricing_strategy import (
+from event_booking.domain.event import DiscountCode
+from event_booking.domain.pricing_strategy import (
     EarlyBirdStrategy,
     FirstFreeStrategy,
     FlatStrategy,

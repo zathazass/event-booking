@@ -4,15 +4,15 @@ from decimal import Decimal
 
 import pytest
 
-from event_booking.errors import (
+from event_booking.domain.errors import (
     AlreadyHeldError,
     DuplicateSeatError,
     SalesClosedError,
     SeatUnavailableError,
     TicketLimitExceededError,
 )
-from event_booking.event import Event
-from event_booking.money import Money
+from event_booking.domain.event import Event
+from event_booking.domain.money import Money
 from tests.support.clock import FakeClock
 from tests.support.data import (
     ALICE,

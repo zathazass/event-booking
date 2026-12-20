@@ -8,7 +8,10 @@ description = "Event booking application (learning project)"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-
+    "django>=6.0",
+    "psycopg[binary]>=3.2",
+    "dj-database-url>=3.0",
+    "python-dotenv>=1.1",
 ]
 
 [project.optional-dependencies]
@@ -18,6 +21,8 @@ dev = [
     "ruff>=0.13",
     "mypy>=1.18",
     "pre-commit>=4.0",
+    "pytest-django>=4.11",
+    "django-stubs>=5.2",
 ]
 
 [tool.setuptools.packages.find]
@@ -27,6 +32,8 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --cov=event_booking --cov-report=term-missing"
+DJANGO_SETTINGS_MODULE = "event_booking.config.settings"
+# Only tests marked @pytest.mark.django_db touch Postgres; domain tests stay DB-free.
 
 # ------- ruff -----------
 [tool.ruff]
@@ -54,6 +61,7 @@ max-complexity = 8
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]   # allow assert in tests if you add "S" later
+"src/event_booking/orm/migrations/**" = ["E501", "RUF012"]   # generated code
 
 # ---------- mypy ----------
 [tool.mypy]
@@ -61,3 +69,7 @@ python_version = "3.14"
 strict = true
 files = ["src", "tests"]
 warn_unreachable = true
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "event_booking.config.settings"

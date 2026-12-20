@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from event_booking.money import Money
-from event_booking.pricing_strategy import (
+from event_booking.domain.money import Money
+from event_booking.domain.pricing_strategy import (
     EarlyBirdStrategy,
     FlatStrategy,
     PercentStrategy,

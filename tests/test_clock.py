@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from event_booking.clock import Clock, SystemClock
+from event_booking.domain.clock import Clock, SystemClock
 from tests.support.clock import FakeClock
 from tests.support.data import EVENT_SALES_START, EVENT_STARTS_AT, IST
 

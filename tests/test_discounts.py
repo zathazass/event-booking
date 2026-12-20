@@ -2,12 +2,12 @@ from decimal import Decimal
 
 import pytest
 
-from event_booking.errors import (
+from event_booking.domain.errors import (
     DiscountRejectedError,
     RejectionReason,
 )
-from event_booking.event import DiscountCode, Event
-from event_booking.pricing_strategy import (
+from event_booking.domain.event import DiscountCode, Event
+from event_booking.domain.pricing_strategy import (
     PercentStrategy,
 )
 from tests.support.data import (

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from event_booking.errors import CurrencyMismatchError
+from event_booking.domain.errors import CurrencyMismatchError
 
 
 @dataclass(frozen=True)

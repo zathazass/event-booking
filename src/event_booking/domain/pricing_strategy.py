@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Protocol
 
-from event_booking.money import Money
+from event_booking.domain.money import Money
 
 
 class PricingStrategy(Protocol):

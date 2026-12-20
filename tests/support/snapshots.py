@@ -1,4 +1,4 @@
-from event_booking.event import Event
+from event_booking.domain.event import Event
 
 SnapShot = list[tuple[str, bool, str | None]]
 

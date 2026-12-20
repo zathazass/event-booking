@@ -2,10 +2,10 @@ from decimal import Decimal
 
 import pytest
 
-from event_booking.errors import (
+from event_booking.domain.errors import (
     CurrencyMismatchError,
 )
-from event_booking.money import Money
+from event_booking.domain.money import Money
 
 
 def test_t4_2_money_rejects_float() -> None:

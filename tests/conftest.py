@@ -4,9 +4,9 @@ from uuid import UUID
 
 import pytest
 
-from event_booking.event import Category, DiscountCode, Event, Seat
-from event_booking.money import Money
-from event_booking.repository import EventRepository, InMemoryEventRepository
+from event_booking.adapters.repository import EventRepository, InMemoryEventRepository
+from event_booking.domain.event import Category, DiscountCode, Event, Seat
+from event_booking.domain.money import Money
 from tests.support.clock import FakeClock
 from tests.support.data import (
     EVENT_ID,

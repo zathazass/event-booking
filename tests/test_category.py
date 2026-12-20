@@ -2,15 +2,15 @@ from decimal import Decimal
 
 import pytest
 
-from event_booking.errors import (
+from event_booking.domain.errors import (
     CategoryNotFoundError,
     DuplicateCategoryError,
     DuplicateSeatCategoryError,
     SeatNotFoundError,
     UncategorisedSeatError,
 )
-from event_booking.event import Category, Event, Seat
-from event_booking.money import Money
+from event_booking.domain.event import Category, Event, Seat
+from event_booking.domain.money import Money
 from tests.support.data import (
     REGULAR_CATEGORY_NAME,
     VIP_CATEGORY_NAME,

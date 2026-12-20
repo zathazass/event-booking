@@ -3,12 +3,12 @@ from decimal import Decimal
 
 import pytest
 
-from event_booking.errors import (
+from event_booking.domain.errors import (
     CurrencyMismatchError,
 )
-from event_booking.event import DiscountCode, Event, price_order
-from event_booking.money import Money
-from event_booking.pricing_strategy import (
+from event_booking.domain.event import DiscountCode, Event, price_order
+from event_booking.domain.money import Money
+from event_booking.domain.pricing_strategy import (
     FlatStrategy,
 )
 from tests.support.clock import FakeClock
