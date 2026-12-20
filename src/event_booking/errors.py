@@ -56,3 +56,7 @@ class DiscountRejectedError(Exception):
 
 class TicketLimitExceededError(Exception):
     pass
+
+
+class EventNotFoundError(Exception):
+    pass

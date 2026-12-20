@@ -1,5 +1,8 @@
 from uuid import UUID
 
+import pytest
+
+from event_booking.errors import EventNotFoundError
 from event_booking.event import Event
 from event_booking.repository import EventRepository
 from tests.support.snapshots import snapshot_event
@@ -28,3 +31,10 @@ def test_get_returns_the_event_with_that_id(
 
     assert repo.get(jazz.id).name == "Jazz Night"
     assert repo.get(rock.id).name == "Rock Night"
+
+
+def test_t8_2_get_unknown_id(event: Event, repo: EventRepository) -> None:
+    repo.add(event)
+    unknown_event_id = UUID("5f0c8a52-1d4e-4c8e-9a7b-2b6f3e9d1c40")
+    with pytest.raises(EventNotFoundError, match="not found"):
+        repo.get(unknown_event_id)
