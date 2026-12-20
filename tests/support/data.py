@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from event_booking.event import DiscountCode
@@ -12,6 +13,7 @@ from event_booking.pricing_strategy import (
 
 IST = ZoneInfo("Asia/Kolkata")
 
+EVENT_ID = UUID("84d07f59-543e-46a6-98ec-ac68a69cb7d2")
 EVENT_NAME = "Jazz Night"
 EVENT_VENUE = "Riverside Hall, Chennai"
 EVENT_STARTS_AT = datetime(2026, 12, 31, 20, 0, tzinfo=IST)

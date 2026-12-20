@@ -1,12 +1,15 @@
 from collections.abc import Iterable
 from datetime import datetime
+from uuid import UUID
 
 import pytest
 
 from event_booking.event import Category, DiscountCode, Event, Seat
 from event_booking.money import Money
+from event_booking.repository import EventRepository, InMemoryEventRepository
 from tests.support.clock import FakeClock
 from tests.support.data import (
+    EVENT_ID,
     EVENT_NAME,
     EVENT_SALES_END,
     EVENT_SALES_START,
@@ -71,6 +74,7 @@ def make_event(
     discount_codes: list[DiscountCode],
 ) -> EventFactory:
     def _make_event(
+        id: UUID = EVENT_ID,
         name: str = EVENT_NAME,
         venue: str = EVENT_VENUE,
         starts_at: datetime = EVENT_STARTS_AT,
@@ -81,6 +85,7 @@ def make_event(
         discount_codes: list[DiscountCode] = discount_codes,
     ) -> Event:
         return Event(
+            id,
             name,
             starts_at=starts_at,
             venue=venue,
@@ -98,3 +103,8 @@ def make_event(
 @pytest.fixture
 def event(make_event: EventFactory) -> Event:
     return make_event()
+
+
+@pytest.fixture
+def repo() -> EventRepository:
+    return InMemoryEventRepository()

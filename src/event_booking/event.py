@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import Enum
+from uuid import UUID
 
 from event_booking.clock import Clock
 from event_booking.errors import (
@@ -155,6 +156,7 @@ class Category:
 class Event:
     def __init__(
         self,
+        id: UUID,
         name: str,
         starts_at: datetime,
         venue: str,
@@ -166,6 +168,7 @@ class Event:
         discount_codes: list[DiscountCode],
     ) -> None:
         self._validate(name, starts_at, sales_start, sales_end)
+        self.id = id
         self.name = name
         self.starts_at = starts_at
         self.venue = venue
