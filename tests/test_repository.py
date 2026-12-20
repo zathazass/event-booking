@@ -6,7 +6,7 @@ import pytest
 from event_booking.errors import EventNotFoundError
 from event_booking.event import Event
 from event_booking.repository import EventRepository
-from tests.support.data import IST
+from tests.support.data import ALICE, EVENT_SALES_START, HOLD_DURATION, IST
 from tests.support.snapshots import snapshot_event
 from tests.support.types import EventFactory
 
@@ -64,3 +64,18 @@ def test_t8_3_list_sorted_by_start(
     events = repo.list()
 
     assert [e.name for e in events] == ["Blues Night", "Rock Night", "Jazz Night"]
+
+
+def test_t8_4_saved_hold_survives_reload(event: Event, repo: EventRepository) -> None:
+    # In memory, get() returns the very same object, so this cannot fail here.
+    # It matters for the Postgres repository (Day 9), which rebuilds the event
+    # from table rows and could lose the owner or the expiry.
+    event.hold_seat("A3", ALICE)
+    repo.add(event)
+
+    loaded = repo.get(event.id)
+
+    a3 = loaded.find_seat("A3")
+    assert not a3.is_free
+    assert a3.owner == ALICE
+    assert a3.expires_at == EVENT_SALES_START + HOLD_DURATION
