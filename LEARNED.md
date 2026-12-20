@@ -168,3 +168,33 @@
 2. Does it change over time and need tracking? Yes → **entity**.
 3. Do rules need several objects at once? → put them in an **aggregate**, and let only the root change them.
 4. Is it what you save and load? → that's your **aggregate** root, and it gets a repository.
+
+## Day 8 (20-12-2026) — Repository (in-memory)
+
+1. Carried over from review: holds ignored the sales window; BR-6 says "held **or** bought", so `_check_sales_open(now)` now guards `book_seat`, `hold_seat` and `hold_seats`.
+2. One rule in one helper pays off: a single `>=` → `>` mutant broke a Day 2 booking test and the new hold tests together.
+3. Mutation scripts should restore with `try/finally`, so a failed run can never leave a mutant behind.
+4. Repository pattern: storage that looks like an in-memory collection of aggregates, with only `add`, `get`, `list`.
+5. It is the same shape as `Clock`: a Protocol (port) plus implementations (adapters): in-memory today, Postgres on Day 9.
+6. One repository per aggregate: `EventRepository` returns an `Event` with all its seats; never a `SeatRepository`, or the aggregate's rules can be skipped.
+7. A repository stores and finds; it does not decide. No business rules, no commits (unit of work, Day 11), no `update()`.
+8. The in-memory repository lives in `src/`, unlike `FakeClock`: it is a full adapter that must pass the same contract test as Postgres.
+9. The test fixture is typed with the Protocol (`repo: EventRepository`), so tests only know the interface and Day 9 can swap the adapter.
+10. Identity comes from the application, not the database: `Event(id: UUID, ...)` is required, never `None`, and the same in every adapter.
+11. `uuid4` is a function, `UUID` is the type; mypy catches the difference.
+12. Test ids are fixed literals (`UUID("84d0…")`), never `uuid4()` in test data, or failures can't be reproduced.
+13. `EventNotFoundError` lives in `errors.py`: it is a business fact both adapters raise, and the API (Day 13) maps it to 404 without importing storage.
+14. Error messages follow one style (`"event {id} not found"`, like `"seat {label} not found"`), and tests `match=` the id, not a general word.
+15. `Event` has no `__eq__`, so `==` means "same object"; compare values (`id`, `name`, `snapshot_event`) so the test still holds when Postgres returns a new object.
+16. A fixture function's parameters are other fixtures: adding `starts_at` to `make_event` broke 71 tests with `fixture 'starts_at' not found`. Options belong on the inner factory.
+17. Iterating a dict gives its keys: `sorted(self._events, ...)` sorted UUIDs; use `.values()`.
+18. Pick test data that can tell right from wrong: one event can't prove "find by id" (needs two); an empty repo can't prove "unknown id" (needs one stored); two events can't prove sorting (reversed passes), three in an awkward order can.
+19. Assert whole lists against literals (`["Blues Night", "Rock Night", "Jazz Night"]`), not item by item, and never against `sorted(...)` computed in the test.
+20. A dict stores references: in memory `get()` returns the same object, so T8.4 can't fail; it is a Postgres test written early, and its comment says so.
+21. `snapshot_event` doesn't include `expires_at`; T8.4 asserts held, owner and expiry separately so Day 9 failures name the lost field.
+22. Not every test gets a mutation check today: no realistic dict bug can lose a hold; T8.4's mutation check happens on Day 9.
+23. Dependency direction (T8.5): `repository → event → money → errors`; nothing in the domain imports storage, database or web code.
+24. A manual scan protects only today; an import test or `import-linter` would make T8.5 a rule CI enforces.
+25. Value object vs entity vs aggregate, applied: `Money`, `Hold`, strategies are values; `Seat`, `Event` are entities; `Event` is the aggregate root because cross-seat rules (BR-3, BR-4) need all seats at once.
+26. `Category` is a mutable dataclass with value equality, which is neither; as a price tier that changes over time it should be an entity changed only through `Event` (decision pending).
+27. Writing answers precisely enough to test from: "date exceeded" or "some conditions" hide cases; the precise `SalesClosedError` answer revealed the BR-6 bug.
