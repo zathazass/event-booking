@@ -147,7 +147,7 @@ class Seat:
         owner: str | None,
         expires_at: datetime | None,
     ) -> Seat:
-        if status == SeatStatus.FREE and (owner is not None and expires_at is not None):
+        if status == SeatStatus.FREE and (owner is not None or expires_at is not None):
             raise ValueError("invalid seat state")
         if status == SeatStatus.HELD and (owner is None or expires_at is None):
             raise ValueError("invalid seat state")
