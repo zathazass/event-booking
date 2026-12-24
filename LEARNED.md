@@ -232,3 +232,123 @@
 29. pytest-randomly (T9.4) shuffles test order every run and prints the seed; rerun a failure with `--randomly-seed=<seed>`. Two runs, 136 passed both times.
 30. `Category` became an entity (Version B): read-only `price`, changed only through `Event.set_category_price`; resolves the Day 8 pending decision.
 31. Gaps carried forward: discount codes are not persisted yet (`discount_codes=[]`), no unique constraints until T10.3, three migrations for one evolving model.
+
+## Day 10 (24-12-2026) — Migrations, constraints and indexes
+
+1. Carried over: `Seat.restore` let a FREE seat with only an owner or only an expiry through (`and` instead of `or`); `restore` had no direct tests. Ten parametrised cases now cover every valid and impossible state.
+2. The database is the last line of defence: the domain only protects writes that go through it; scripts, parallel requests (Day 14) and other services do not.
+3. Prove a database rule with raw SQL: it bypasses the domain and the ORM, so only a constraint can stop the row (T10.3, T10.4).
+4. `match=` on the constraint name (`unique_seat_label_per_event`) proves which rule fired, not just that something failed.
+5. `UniqueConstraint(fields=["event", "label"])` enforces BR-1 per event; the same for category names.
+6. `CheckConstraint(condition=Q(price_amount__gte=0))` enforces BR-13; a zero-price test guards against an over-strict `> 0`.
+7. Django constraints in `Meta` as a tuple: immutable, so ruff RUF012 needs no `noqa`.
+8. T10.2 `makemigrations --check --dry-run` exits with `SystemExit(1)` when a model change has no migration; proved by adding a field without one.
+9. T10.1 up/down/up: read "latest" and "one step back" from `MigrationLoader(...).graph`, so the test survives new migrations.
+10. Migration tests need `django_db(transaction=True)`: DDL must really commit; a `finally` migrates back to the latest so random test order still finds the tables.
+11. Mutation for migrations: a `RunPython` with no reverse function raised `IrreversibleError`, so T10.1 really checks reversibility.
+12. Postgres aborts the whole transaction after an error: keep the failing statement last, or wrap it in its own `transaction.atomic()` savepoint.
+13. SQL has no row order without `ORDER BY`: the new unique index made Postgres return seats as A1, A10, A2…; fixed with `Prefetch("seats", queryset=SeatModel.objects.order_by("id"))`.
+14. An index can change a query plan, and the plan decides row order unless you ask for one.
+15. The test database is separate: the dev database only gets new constraints after `python manage.py migrate`; `showmigrations` and `sqlmigrate` show what will run.
+16. Load performance data with SQL `generate_series` (100k rows in about a second), never with `repo.add()` per event.
+17. `docker exec -i` for piping a file into a container; `-it` only when a person types (a TTY can't read from a file).
+18. `ANALYZE` refreshes planner statistics and prints nothing; the answer comes from `EXPLAIN (ANALYZE, BUFFERS)` (options separated by commas).
+19. psql `\gset` stores a query result in a variable (`:'eid'`), so no UUID copy-paste.
+20. Read a plan bottom-up: Bitmap Index Scan on the `event_id` foreign key index (1,000 rows, 2 pages) → Bitmap Heap Scan + filter (800 rows, 200 removed).
+21. Django indexes every `ForeignKey` automatically; the planner preferred that smaller index over the new `(event_id, label)` unique index.
+22. Estimated vs actual rows (713 vs 800) shows how good the statistics are; good estimates make good plans.
+23. Run `EXPLAIN ANALYZE` more than once: first run cold (4.3 ms), then warm (~2.3 ms); `shared hit` means pages came from memory.
+24. Physical row order matters: the generated data scattered each event's seats, so 1,000 rows touched 968 heap pages; real `add()` keeps an event's seats together.
+25. T10.5 result: index used, ~2.3 ms against a 5 ms target, so no extra index for now: every index slows every write, and Day 14 is write-heavy.
+26. Computing hold expiry on read (Day 3 design) means "free" can't be a partial index: index predicates must be immutable and `now()` is not. A trade-off worth knowing.
+27. Django's `on_delete=CASCADE` runs in Python; the real foreign key has no `ON DELETE CASCADE`, so raw SQL deletes must remove seats and categories first.
+28. Possible experiments for later: `CLUSTER` on the `event_id` index (fewer heap pages) and a covering index with `INCLUDE` (Index Only Scan).
+
+### Day 10 commands
+
+**Start and check the database**
+
+```bash
+source .venv/bin/activate
+make db-up                                          # docker start event-booking-db
+```
+
+**Migrations**
+
+```bash
+python manage.py makemigrations orm --name add_constraints   # create 0004 from the model changes
+python manage.py makemigrations --check --dry-run            # T10.2 by hand: "No changes detected"
+python manage.py showmigrations orm                          # [X] applied, [ ] not applied
+python manage.py sqlmigrate orm 0004                         # the SQL a migration will run
+python manage.py migrate                                     # apply to the dev database
+python manage.py migrate orm 0003                            # down one step (what T10.1 automates)
+python manage.py migrate orm                                 # up again
+python manage.py check                                       # Django system check
+```
+
+**Inspect tables and constraints in Postgres**
+
+```bash
+docker exec -it event-booking-db psql -U postgres -d event_booking -c '\d orm_seatmodel'
+docker exec -it event-booking-db psql -U postgres -d event_booking -c '\d orm_categorymodel'
+```
+
+**Run the Day 10 tests**
+
+```bash
+pytest tests/integration/test_migrations.py tests/integration/test_constraints.py -v
+pytest                                              # whole suite, random order (seed printed)
+pytest -p randomly --randomly-seed=<seed>           # repeat a failing order
+make check                                          # pytest + ruff + format + mypy
+```
+
+**T10.5: load 100 events x 1,000 seats** (`-i`, not `-it`, when piping a file)
+
+```bash
+docker exec -i event-booking-db psql -U postgres -d event_booking < scripts/load_perf_data.sql
+
+docker exec -it event-booking-db psql -U postgres -d event_booking -c \
+  "SELECT count(*) FROM orm_eventmodel WHERE name LIKE 'Perf event %';"     # 100
+docker exec -it event-booking-db psql -U postgres -d event_booking -c \
+  "SELECT status, count(*) FROM orm_seatmodel GROUP BY status;"             # 70k free, 20k held, 10k booked
+```
+
+**T10.5: explain the "free seats for an event" query** (interactive psql)
+
+```bash
+docker exec -it event-booking-db psql -U postgres -d event_booking
+```
+
+```sql
+SELECT id AS eid FROM orm_eventmodel WHERE name = 'Perf event 50' \gset
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT label
+FROM orm_seatmodel
+WHERE event_id = :'eid'
+  AND (status = 'free'
+       OR (status = 'held' AND expires_at <= now()));
+-- run it 2-3 times: first cold, then warm (~2.3 ms)
+\q
+```
+
+**T10.5: clean up the performance data** (children first: CASCADE is Django-side only)
+
+```sql
+DELETE FROM orm_seatmodel     WHERE event_id IN (SELECT id FROM orm_eventmodel WHERE name LIKE 'Perf event %');
+DELETE FROM orm_categorymodel WHERE event_id IN (SELECT id FROM orm_eventmodel WHERE name LIKE 'Perf event %');
+DELETE FROM orm_eventmodel    WHERE name LIKE 'Perf event %';
+```
+
+**Optional experiments (dev database only)**
+
+```sql
+-- A. store each event's seats together, then re-explain (expect ~10 heap blocks)
+CLUSTER orm_seatmodel USING orm_seatmodel_event_id_da0125b8;
+ANALYZE orm_seatmodel;
+
+-- B. covering index, then re-explain (expect Index Only Scan, Heap Fetches: 0)
+CREATE INDEX seat_free_lookup ON orm_seatmodel (event_id) INCLUDE (label, status, expires_at);
+VACUUM ANALYZE orm_seatmodel;
+DROP INDEX seat_free_lookup;
+```
