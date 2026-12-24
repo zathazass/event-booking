@@ -7,7 +7,7 @@ from event_booking.adapters.orm.models import CategoryModel, EventModel, SeatMod
 from event_booking.domain.category import Category
 from event_booking.domain.clock import Clock
 from event_booking.domain.errors import EventNotFoundError
-from event_booking.domain.event import Event
+from event_booking.domain.event import Event, EventStatus
 from event_booking.domain.money import Money
 from event_booking.domain.seat import Seat, SeatStatus
 
@@ -41,6 +41,7 @@ class DjangoEventRepository:
                     "starts_at": event.starts_at,
                     "sales_start": event.sales_start,
                     "sales_end": event.sales_end,
+                    "status": event.status.value,
                 },
                 id=event.id,
             )
@@ -101,7 +102,7 @@ class DjangoEventRepository:
             for c in category_models
         ]
 
-        return Event(
+        event = Event(
             id=event_model.id,
             name=event_model.name,
             starts_at=event_model.starts_at,
@@ -113,6 +114,9 @@ class DjangoEventRepository:
             categories=categories,
             discount_codes=[],  # TODO: later
         )
+        if event_model.status == EventStatus.PUBLISHED.value:
+            event.publish()
+        return event
 
     def list(self) -> list[Event]:
         return [

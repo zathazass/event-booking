@@ -6,6 +6,7 @@ event_booking.domain.event.Event (Day 9). Keep business rules out of this file.
 
 from django.db import models
 
+from event_booking.domain.event import EventStatus
 from event_booking.domain.seat import SeatStatus
 
 
@@ -16,6 +17,19 @@ class EventModel(models.Model):
     starts_at = models.DateTimeField()
     sales_start = models.DateTimeField()
     sales_end = models.DateTimeField()
+    status = models.CharField(
+        max_length=16,
+        choices=[(s.value, s.name) for s in EventStatus],
+        default=EventStatus.DRAFT.value,
+    )
+
+    class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(status__in=[s.value for s in EventStatus]),
+                name="event_status_valid",
+            ),
+        )
 
 
 class CategoryModel(models.Model):

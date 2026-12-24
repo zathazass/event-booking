@@ -81,3 +81,16 @@ def test_db_accepts_zero_price(event_row: EventModel) -> None:
     _insert_category(EVENT_ID, "FREE_ENTRY", Decimal("0.00"))
 
     assert CategoryModel.objects.get(name="FREE_ENTRY").price_amount == Decimal("0.00")
+
+
+def _set_event_status(event_id: UUID, status: str) -> None:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE orm_eventmodel SET status = %s WHERE id = %s",
+            [status, event_id],
+        )
+
+
+def test_db_rejects_unknown_event_status(event_row: EventModel) -> None:
+    with pytest.raises(IntegrityError, match="event_status_valid"):
+        _set_event_status(event_row.id, "bogus")

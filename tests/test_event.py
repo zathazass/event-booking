@@ -156,3 +156,15 @@ def test_event_rejects_sales_end_before_sales_start(make_event: EventFactory) ->
 def test_event_rejects_zero_length_sales_window(make_event: EventFactory) -> None:
     with pytest.raises(ValueError, match="sales_start must be before sales_end"):
         make_event(sales_start=EVENT_SALES_START, sales_end=EVENT_SALES_START)
+
+
+def test_new_event_is_draft(make_event: EventFactory) -> None:
+    event = make_event()
+
+    assert event.is_draft is True
+
+
+def test_publish_makes_event_visible(make_event: EventFactory) -> None:
+    event = make_event()
+    event.publish()
+    assert event.is_draft is False

@@ -79,3 +79,47 @@ def test_t8_4_saved_hold_survives_reload(event: Event, repo: EventRepository) ->
     assert not a3.is_free
     assert a3.owner == ALICE
     assert a3.expires_at == EVENT_SALES_START + HOLD_DURATION
+
+
+def test_new_event_is_saved_as_draft(event: Event, repo: EventRepository) -> None:
+    repo.add(event)
+
+    assert repo.get(event.id).is_draft is True
+
+
+def test_published_event_stays_published_after_reload(
+    event: Event, repo: EventRepository
+) -> None:
+    event.publish()
+
+    repo.add(event)
+
+    assert repo.get(event.id).is_draft is False
+
+
+def test_publishing_a_saved_draft_is_saved(event: Event, repo: EventRepository) -> None:
+    repo.add(event)
+    loaded = repo.get(event.id)
+    loaded.publish()
+
+    repo.add(loaded)
+
+    assert repo.get(event.id).is_draft is False
+
+
+def test_list_keeps_each_events_status(
+    make_event: EventFactory, repo: EventRepository
+) -> None:
+    jazz = make_event()
+    rock = make_event(
+        id=UUID("5f0c8a52-1d4e-4c8e-9a7b-2b6f3e9d1c40"), name="Rock Night"
+    )
+    jazz.publish()
+
+    repo.add(jazz)
+    repo.add(rock)
+
+    assert {e.name: e.is_draft for e in repo.list()} == {
+        "Jazz Night": False,
+        "Rock Night": True,
+    }

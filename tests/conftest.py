@@ -113,11 +113,15 @@ def event(make_event: EventFactory) -> Event:
     return make_event()
 
 
-@pytest.fixture(params=["memory", "postgres"])
+# The postgres case carries the django_db mark so pytest-django knows at collection
+# time that it needs the test database. Asking for "db" only at runtime
+# (request.getfixturevalue) let these tests run first, against the dev database.
+@pytest.fixture(
+    params=["memory", pytest.param("postgres", marks=pytest.mark.django_db)]
+)
 def repo(request: pytest.FixtureRequest, clock: FakeClock) -> EventRepository:
     if request.param == "memory":
         return InMemoryEventRepository()
-    request.getfixturevalue("db")
     return DjangoEventRepository(clock)
 
 

@@ -1,5 +1,6 @@
 from collections import Counter
 from datetime import datetime
+from enum import Enum
 from uuid import UUID
 
 from event_booking.domain.booking import Booking
@@ -22,6 +23,11 @@ from event_booking.domain.pricing import DiscountCode, price_order
 from event_booking.domain.seat import HOLD_DURATION, Hold, Seat
 
 MAX_TICKET_LIMIT = 6
+
+
+class EventStatus(Enum):
+    DRAFT = "draft"
+    PUBLISHED = "published"
 
 
 class Event:
@@ -53,6 +59,7 @@ class Event:
         self._assign_categories()
         self._discount_codes = {c.label: c for c in discount_codes}
         self._redeemed: dict[str, list[str]] = {}
+        self._status: EventStatus = EventStatus.DRAFT
 
     @staticmethod
     def _validate(
@@ -90,12 +97,23 @@ class Event:
         return {seat.label: seat for seat in seats}
 
     @property
+    def is_draft(self) -> bool:
+        return self._status == EventStatus.DRAFT
+
+    @property
+    def status(self) -> EventStatus:
+        return self._status
+
+    @property
     def seats(self) -> dict[str, Seat]:
         return self._seats
 
     @property
     def categories(self) -> list[Category]:
         return self._categories
+
+    def publish(self) -> None:
+        self._status = EventStatus.PUBLISHED
 
     def find_seat(self, label: str) -> Seat:
         seat = self._seats.get(label)

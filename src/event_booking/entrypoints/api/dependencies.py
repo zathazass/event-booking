@@ -10,4 +10,5 @@ from event_booking.service_layer.services import EventService
 
 
 def get_event_service() -> EventService:
-    return EventService(DjangoUnitOfWork(SystemClock()))
+    clock = SystemClock()
+    return EventService(DjangoUnitOfWork(clock), clock)
