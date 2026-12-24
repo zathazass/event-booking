@@ -6,8 +6,9 @@ import pytest
 from event_booking.domain.errors import (
     CurrencyMismatchError,
 )
-from event_booking.domain.event import DiscountCode, Event, price_order
+from event_booking.domain.event import Event
 from event_booking.domain.money import Money
+from event_booking.domain.pricing import DiscountCode, price_order
 from event_booking.domain.pricing_strategy import (
     FlatStrategy,
 )

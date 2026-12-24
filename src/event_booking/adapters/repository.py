@@ -1,23 +1,15 @@
-from typing import Protocol
 from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 
 from event_booking.adapters.orm.models import CategoryModel, EventModel, SeatModel
+from event_booking.domain.category import Category
 from event_booking.domain.clock import Clock
 from event_booking.domain.errors import EventNotFoundError
-from event_booking.domain.event import Category, Event, Seat, SeatStatus
+from event_booking.domain.event import Event
 from event_booking.domain.money import Money
-
-
-class EventRepository(Protocol):
-    def add(self, event: Event) -> None: ...
-
-    def get(self, event_id: UUID) -> Event:
-        """Raises EventNotFoundError if no event has this id."""
-
-    def list(self) -> list[Event]: ...
+from event_booking.domain.seat import Seat, SeatStatus
 
 
 class InMemoryEventRepository:

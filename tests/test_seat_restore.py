@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from event_booking.domain.event import Seat, SeatStatus
+from event_booking.domain.seat import Seat, SeatStatus
 from tests.support.data import ALICE, EVENT_SALES_START, HOLD_DURATION
 
 EXPIRY = EVENT_SALES_START + HOLD_DURATION

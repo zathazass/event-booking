@@ -6,7 +6,8 @@ from event_booking.domain.errors import (
     DiscountRejectedError,
     RejectionReason,
 )
-from event_booking.domain.event import DiscountCode, Event
+from event_booking.domain.event import Event
+from event_booking.domain.pricing import DiscountCode
 from event_booking.domain.pricing_strategy import (
     PercentStrategy,
 )

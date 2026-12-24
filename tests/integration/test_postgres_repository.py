@@ -1,9 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from event_booking.adapters.repository import EventRepository
 from event_booking.domain.event import Event
 from event_booking.domain.money import Money
+from event_booking.domain.repository import EventRepository
 from tests.support.data import EVENT_STARTS_AT
 
 

@@ -3,10 +3,11 @@ from typing import Any
 import pytest
 
 from event_booking.adapters.orm.models import SeatModel
-from event_booking.adapters.repository import EventRepository
 from event_booking.adapters.unit_of_work import DjangoUnitOfWork
 from event_booking.domain.clock import Clock
-from event_booking.domain.event import Event, SeatStatus
+from event_booking.domain.event import Event
+from event_booking.domain.repository import EventRepository
+from event_booking.domain.seat import SeatStatus
 from event_booking.service_layer.services import BookingService
 from tests.support.data import ALICE
 

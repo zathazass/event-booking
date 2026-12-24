@@ -1,13 +1,11 @@
 from collections import Counter
-from dataclasses import dataclass
-from datetime import datetime, timedelta
-from decimal import Decimal
-from enum import Enum
+from datetime import datetime
 from uuid import UUID
 
+from event_booking.domain.booking import Booking
+from event_booking.domain.category import Category
 from event_booking.domain.clock import Clock
 from event_booking.domain.errors import (
-    AlreadyHeldError,
     CategoryNotFoundError,
     DiscountRejectedError,
     DuplicateCategoryError,
@@ -16,165 +14,14 @@ from event_booking.domain.errors import (
     RejectionReason,
     SalesClosedError,
     SeatNotFoundError,
-    SeatUnavailableError,
     TicketLimitExceededError,
     UncategorisedSeatError,
 )
 from event_booking.domain.money import Money
-from event_booking.domain.pricing_strategy import (
-    PricingStrategy,
-)
+from event_booking.domain.pricing import DiscountCode, price_order
+from event_booking.domain.seat import HOLD_DURATION, Hold, Seat
 
-# from event_booking.domain.money import Money
-
-HOLD_DURATION = timedelta(minutes=10)
-BOOKING_FEE = Decimal("50.00")
 MAX_TICKET_LIMIT = 6
-
-
-@dataclass(frozen=True)
-class Hold:
-    seat_label: str
-    customer: str
-    price: Money
-    expires_at: datetime
-
-
-@dataclass(frozen=True)
-class Booking:
-    # One customer's seats for one event, all held together (BR-3).
-    # The price is computed once at hold time, so it is locked (BR-5).
-    customer: str
-    holds: tuple[Hold, ...]
-    expires_at: datetime
-    price: PriceBreakdown
-
-    @property
-    def seat_labels(self) -> tuple[str, ...]:
-        return tuple(hold.seat_label for hold in self.holds)
-
-
-class SeatStatus(Enum):
-    FREE = "free"
-    BOOKED = "booked"
-    HELD = "held"
-
-
-class Seat:
-    def __init__(self, label: str, category: Category | None = None) -> None:
-        self.label = label
-        self._status = SeatStatus.FREE
-        self._owner: str | None = None
-        self._expires_at: datetime | None = None
-
-        if category is not None and not isinstance(category, Category):
-            raise TypeError("category must be a Category")
-
-        self._category = category
-
-    @property
-    def is_free(self) -> bool:
-        return self._status == SeatStatus.FREE
-
-    def book(self, customer: str) -> None:
-        if not self.is_free:
-            raise SeatUnavailableError(f"seat {self.label} is not available")
-        self._status = SeatStatus.BOOKED
-        self._owner = customer
-
-    @property
-    def owner(self) -> str | None:
-        return self._owner
-
-    @property
-    def status(self) -> SeatStatus:
-        return self._status
-
-    def ensure_holdable(self, customer: str, now: datetime) -> None:
-        # Raises if hold() would fail; never changes the seat.
-        if self._is_already_held(customer, now):
-            raise AlreadyHeldError(f"seat {self.label} is already held")
-        if self._status == SeatStatus.BOOKED or self._is_hold_active(now):
-            raise SeatUnavailableError(f"seat {self.label} is unavailable")
-
-    def hold(self, customer: str, now: datetime) -> Hold:
-        self.ensure_holdable(customer, now)
-        price = self.price
-        self._status = SeatStatus.HELD
-        self._owner = customer
-        expires_at = now + HOLD_DURATION
-        self._expires_at = expires_at
-        return Hold(self.label, customer, price, expires_at)
-
-    def _is_hold_active(self, now: datetime) -> bool:
-        return (
-            self._status == SeatStatus.HELD
-            and self._expires_at is not None
-            and now < self._expires_at
-        )
-
-    def _is_already_held(self, customer: str, now: datetime) -> bool:
-        return self._is_hold_active(now) and self.owner == customer
-
-    def is_held_by(self, customer: str, now: datetime) -> bool:
-        return self._is_already_held(customer, now)
-
-    @property
-    def expires_at(self) -> datetime | None:
-        return self._expires_at
-
-    @property
-    def category(self) -> Category | None:
-        return self._category
-
-    @property
-    def price(self) -> Money:
-        if not isinstance(self.category, Category):
-            raise ValueError("seat price is not available")
-        return self.category.price
-
-    def _assign_category(self, category: Category) -> None:
-        # Called only by Event.__init__
-        if not isinstance(category, Category):
-            raise TypeError("category must be a Category")
-        self._category = category
-
-    @classmethod
-    def restore(
-        cls,
-        label: str,
-        status: SeatStatus,
-        owner: str | None,
-        expires_at: datetime | None,
-    ) -> Seat:
-        if status == SeatStatus.FREE and (owner is not None or expires_at is not None):
-            raise ValueError("invalid seat state")
-        if status == SeatStatus.HELD and (owner is None or expires_at is None):
-            raise ValueError("invalid seat state")
-        if status == SeatStatus.BOOKED and (owner is None or expires_at is not None):
-            raise ValueError("invalid seat state")
-        seat = cls(label)
-        seat._status = status
-        seat._owner = owner
-        seat._expires_at = expires_at
-        return seat
-
-
-class Category:
-    def __init__(
-        self, name: str, price: Money, seat_labels: frozenset[str] = frozenset()
-    ) -> None:
-        self.name = name
-        self._price = price
-        self.seat_labels = seat_labels
-
-    @property
-    def price(self) -> Money:
-        return self._price
-
-    def _change_price(self, price: Money) -> None:
-        # Called only by Event.set_category_price
-        self._price = price
 
 
 class Event:
@@ -384,43 +231,3 @@ class Event:
         self._redeemed.setdefault(customer, [])
         self._redeemed[customer].append(discount_code.label)
         return discount_code
-
-
-@dataclass(frozen=True)
-class DiscountCode:
-    label: str
-    strategy: PricingStrategy
-    expires_at: datetime | None = None
-    max_uses: int | None = None
-
-    def is_exhausted(self, used: int) -> bool:
-        if self.max_uses is None or self.max_uses == 0:
-            return False
-        return used >= self.max_uses
-
-
-@dataclass(frozen=True)
-class PriceBreakdown:
-    tickets: Money
-    discount: Money
-    fees: Money
-    total: Money
-
-
-def price_order(
-    ticket_prices: list[Money], code: DiscountCode | None, now: datetime
-) -> PriceBreakdown:
-    if not ticket_prices:
-        raise ValueError("ticket_prices are empty")
-    currency = ticket_prices[0].currency
-    zero = Money(Decimal("0"), currency)
-    fees = Money(BOOKING_FEE, currency) * len(ticket_prices)
-    tickets_sum = sum(ticket_prices, start=zero)
-    discounts = zero
-    if code:
-        discounts = code.strategy.discount(ticket_prices, now)
-
-    if discounts > tickets_sum:
-        discounts = tickets_sum
-    total = tickets_sum - discounts + fees
-    return PriceBreakdown(tickets_sum, discounts, fees, total)

@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pytest
 
+from event_booking.domain.category import Category
 from event_booking.domain.errors import (
     CategoryNotFoundError,
     DuplicateCategoryError,
@@ -9,8 +10,9 @@ from event_booking.domain.errors import (
     SeatNotFoundError,
     UncategorisedSeatError,
 )
-from event_booking.domain.event import Category, Event, Seat
+from event_booking.domain.event import Event
 from event_booking.domain.money import Money
+from event_booking.domain.seat import Seat
 from tests.support.data import (
     REGULAR_CATEGORY_NAME,
     VIP_CATEGORY_NAME,

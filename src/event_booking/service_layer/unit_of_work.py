@@ -1,7 +1,7 @@
 from types import TracebackType
 from typing import Protocol, Self
 
-from event_booking.adapters.repository import EventRepository
+from event_booking.domain.repository import EventRepository
 
 
 class UnitOfWork(Protocol):

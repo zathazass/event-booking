@@ -1,6 +1,7 @@
 import pytest
 
-from event_booking.adapters.repository import DjangoEventRepository, EventRepository
+from event_booking.adapters.repository import DjangoEventRepository
+from event_booking.domain.repository import EventRepository
 from tests.support.clock import FakeClock
 
 

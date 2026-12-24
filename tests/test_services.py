@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from event_booking.domain.errors import SeatUnavailableError
-from event_booking.domain.event import SeatStatus
+from event_booking.domain.seat import SeatStatus
 from event_booking.service_layer.services import BookingService, HoldResult
 from tests.support.data import ALICE, BOB, EVENT_ID, EVENT_SALES_START, HOLD_DURATION
 from tests.support.fakes import FakeUnitOfWork

@@ -6,11 +6,14 @@ import pytest
 
 from event_booking.adapters.repository import (
     DjangoEventRepository,
-    EventRepository,
     InMemoryEventRepository,
 )
-from event_booking.domain.event import Category, DiscountCode, Event, Seat
+from event_booking.domain.category import Category
+from event_booking.domain.event import Event
 from event_booking.domain.money import Money
+from event_booking.domain.pricing import DiscountCode
+from event_booking.domain.repository import EventRepository
+from event_booking.domain.seat import Seat
 from tests.support.clock import FakeClock
 from tests.support.data import (
     EVENT_ID,

@@ -381,5 +381,7 @@ DROP INDEX seat_free_lookup;
 24. T11.4 failure path: set up BOB's hold directly in the fake's repository, not through the service, or `committed` is already `True` for the wrong reason.
 25. Mutation results: deleting `commit()` failed only the T11.4 happy path (T11.5 still passed, it checks shape only); committing before `hold_seats` failed only the T11.4 failure path.
 26. A test written after the code may pass at once; then the mutation check is the proof it can fail.
-27. Open item: the `EventRepository` Protocol still lives in `adapters/`; the cleaner place is next to the domain or service layer. A later refactor.
+27. Ports belong with the code that needs them: the `EventRepository` Protocol lived in `adapters/repository.py` next to Django, so importing `BookingService` without Django settings crashed (`ImproperlyConfigured`). Moved to `domain/repository.py`; the service layer now loads with no Django at all.
+28. `domain/event.py` (426 lines, 9 things) split by responsibility: `category.py`, `seat.py` (`Seat`, `SeatStatus`, `Hold`, `HOLD_DURATION`), `pricing.py` (`DiscountCode`, `PriceBreakdown`, `price_order`, `BOOKING_FEE`), `booking.py`, and `event.py` (`Event`, `MAX_TICKET_LIMIT`, 233 lines). Imports point one way: category → seat → booking → event, so no cycles.
+29. A pure move refactor is safe when the tests stay green with no test changed except imports: 158 passed before and after, plus `makemigrations --check` showed no model drift.
 

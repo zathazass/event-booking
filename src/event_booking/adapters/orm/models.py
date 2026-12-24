@@ -6,7 +6,7 @@ event_booking.domain.event.Event (Day 9). Keep business rules out of this file.
 
 from django.db import models
 
-from event_booking.domain.event import SeatStatus
+from event_booking.domain.seat import SeatStatus
 
 
 class EventModel(models.Model):
