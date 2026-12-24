@@ -198,3 +198,37 @@
 25. Value object vs entity vs aggregate, applied: `Money`, `Hold`, strategies are values; `Seat`, `Event` are entities; `Event` is the aggregate root because cross-seat rules (BR-3, BR-4) need all seats at once.
 26. `Category` is a mutable dataclass with value equality, which is neither; as a price tier that changes over time it should be an entity changed only through `Event` (decision pending).
 27. Writing answers precisely enough to test from: "date exceeded" or "some conditions" hide cases; the precise `SalesClosedError` answer revealed the BR-6 bug.
+
+## Day 9 (20,24 -12-2026) — Postgres repository (Django)
+
+1. Ports and adapters in practice: one `EventRepository` Protocol, two adapters (in-memory, Django/Postgres); the domain did not change to gain a database.
+2. Pick the persistence stack before Day 9: Django ORM + migrations + DRF is one stack; mixing SQLAlchemy/Alembic with DRF would mean two ORMs and two migration systems.
+3. Postgres runs in Docker with a named volume (data survives restarts), bound to `127.0.0.1`, `--restart unless-stopped`; `make db-up` / `make db-down`.
+4. The official image trusts connections from inside the container; the real password check is a connection from the host (scram-sha-256), so test auth from outside.
+5. Secrets live in `.env` (git-ignored) with a committed `.env.example`; settings read `DATABASE_URL` and fail loudly if it is missing.
+6. Layers in folders: `domain/` (pure Python), `adapters/` (repository, Django app `orm`), `config/` (settings); T8.5 becomes "nothing in `domain/` imports `adapters/`".
+7. Never name a project package `django`; the app is `adapters/orm` to avoid shadowing the real Django.
+8. Django models are not domain objects: name them `EventModel`, `SeatModel`, `CategoryModel` so mapping code always shows which side it holds.
+9. Django connects lazily from `DATABASES`; tests must request access (`request.getfixturevalue("db")`), and pytest-django uses a separate test database with per-test rollback.
+10. Contract test (T9.1): one fixture parametrised over `[memory, postgres]` runs every Day 8 test on both adapters; test ids show `[memory]`/`[postgres]`.
+11. Integration tests (T9.2, T9.3) only make sense against the real database: they live in `tests/integration/` with a `postgres_repo` fixture.
+12. The nearest `conftest.py` wins: a same-named fixture in a subfolder overrides the parent one; `pytest --fixtures-per-test` shows which file each fixture came from. Prefer distinct names.
+13. Foreign keys inside an aggregate: `CASCADE` and not null (seats and categories live and die with the event); seat → category `PROTECT`; the database should enforce the domain's rules too.
+14. `update_or_create`: keyword lookups find the row, `defaults` are set on create and update, `create_defaults` only on create; wrong lookups make every category match one row.
+15. Pass the model, not the domain object, to ORM lookups: `event=event` (domain) crashed with "is not a valid UUID"; `event=event_model` is right.
+16. Read a traceback bottom-up and look for your own files; the `value = <Event object>` line was the clue.
+17. `related_name="categories"` replaces Django's default `categorymodel_set`.
+18. A reloaded aggregate must pass the same rules as a new one: missing `seat_labels` gave `UncategorisedSeatError`, which was the domain protecting itself.
+19. Duck typing can hide bugs: passing `SeatModel` rows as seats "worked" because both have `.label`; build real domain `Seat`s.
+20. Creating vs reconstituting: `hold()` is a business action (new expiry, rules); `Seat.restore(label, status, owner, expires_at)` rebuilds saved state and refuses impossible combinations.
+21. T8.4 finally did its job on Postgres: it failed until the hold state was restored, then passed.
+22. mypy `X | None`: first check whether the annotation lies (`.objects.get()` never returns `None`), then restructure so `None` can't appear, and only then narrow with `if ... is None: raise`; never `assert` or `type: ignore`.
+23. Raising inside `except`: write `from err` (keep the cause) or `from None` (hide an internal detail); ruff B904.
+24. `transaction.atomic()` around `add`: saving an aggregate is all-or-nothing at the database level too.
+25. Same class, two names: importing via `src.event_booking...` loaded `Money` twice, so `isinstance` failed ("Money must be a Money"); ruff `TID` now bans `src` imports.
+26. Decimal round trip (T9.2): `DecimalField(12, 2)` is Postgres `numeric`, so ₹1,234.56 comes back exactly as `Decimal("1234.56")`.
+27. Datetime round trip (T9.3): `timestamptz` stores the instant in UTC; 10:00 IST comes back as 04:30 UTC, equal as an instant. Assert equality, awareness and `utcoffset() == timedelta(0)`, not the IST label.
+28. Showing local time (`astimezone(IST)`) is the API's or UI's job, never the repository's.
+29. pytest-randomly (T9.4) shuffles test order every run and prints the seed; rerun a failure with `--randomly-seed=<seed>`. Two runs, 136 passed both times.
+30. `Category` became an entity (Version B): read-only `price`, changed only through `Event.set_category_price`; resolves the Day 8 pending decision.
+31. Gaps carried forward: discount codes are not persisted yet (`discount_codes=[]`), no unique constraints until T10.3, three migrations for one evolving model.
