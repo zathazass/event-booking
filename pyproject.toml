@@ -23,6 +23,7 @@ dev = [
     "pre-commit>=4.0",
     "pytest-django>=4.11",
     "django-stubs>=5.2",
+    "pytest-randomly>=3.16",
 ]
 
 [tool.setuptools.packages.find]
