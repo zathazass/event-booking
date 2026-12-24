@@ -2,7 +2,7 @@ from typing import Protocol
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Prefetch, QuerySet
 
 from event_booking.adapters.orm.models import CategoryModel, EventModel, SeatModel
 from event_booking.domain.clock import Clock
@@ -85,7 +85,9 @@ class DjangoEventRepository:
     def get(self, event_id: UUID) -> Event:
         try:
             event_model = EventModel.objects.prefetch_related(
-                "categories", "seats"
+                "categories",
+                # SQL has no row order without ORDER BY; id = the order add() saved
+                Prefetch("seats", queryset=SeatModel.objects.order_by("id")),
             ).get(id=event_id)
         except EventModel.DoesNotExist as err:
             raise EventNotFoundError(f"event {event_id} not found") from err

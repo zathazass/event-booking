@@ -26,6 +26,17 @@ class CategoryModel(models.Model):
     price_amount = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=3)
 
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=["event", "name"], name="unique_category_name_per_event"
+            ),
+            models.CheckConstraint(  # BR-13
+                condition=models.Q(price_amount__gte=0),
+                name="category_price_not_negative",
+            ),
+        )
+
 
 class SeatModel(models.Model):
     event = models.ForeignKey(
@@ -40,3 +51,10 @@ class SeatModel(models.Model):
     )
     owner = models.EmailField(max_length=254, null=True)
     expires_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(  # BR-1
+                fields=["event", "label"], name="unique_seat_label_per_event"
+            ),
+        )
