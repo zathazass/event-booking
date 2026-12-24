@@ -12,6 +12,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "dj-database-url>=3.0",
     "python-dotenv>=1.1",
+    "djangorestframework>=3.16",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +25,7 @@ dev = [
     "pytest-django>=4.11",
     "django-stubs>=5.2",
     "pytest-randomly>=3.16",
+    "djangorestframework-stubs>=3.16",
 ]
 
 [tool.setuptools.packages.find]
@@ -64,6 +66,7 @@ max-complexity = 8
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]   # allow assert in tests if you add "S" later
 "src/event_booking/adapters/orm/migrations/**" = ["E501", "RUF012"]   # generated code
+"scripts/draw_architecture.py" = ["E501", "RUF001"]   # long SVG strings, en dash in labels
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "src".msg = "Import from the installed package (event_booking…), never via src."
@@ -74,7 +77,7 @@ python_version = "3.14"
 strict = true
 files = ["src", "tests"]
 warn_unreachable = true
-plugins = ["mypy_django_plugin.main"]
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 
 [tool.django-stubs]
 django_settings_module = "event_booking.config.settings"

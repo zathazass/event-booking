@@ -14,6 +14,21 @@ class HoldResult:
     expires_at: datetime
 
 
+@dataclass(frozen=True)
+class SeatResult:
+    label: str  # T12.2 adds category, price and status
+
+
+class EventService:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self.uow = uow
+
+    def seat_map(self, event_id: UUID) -> list[SeatResult]:
+        with self.uow:  # read only: no commit, so __exit__ rolls back (harmless)
+            event = self.uow.events.get(event_id)
+        return [SeatResult(label=seat.label) for seat in event.seats.values()]
+
+
 class BookingService:
     def __init__(self, uow: UnitOfWork) -> None:
         self.uow = uow
