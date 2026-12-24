@@ -54,6 +54,7 @@ select = [
     "PT",       # pytest style
     "RUF",      # ruff-specific
     "C90",      # mccabe complexity (T7.2)
+    "TID"       # flake8 tidy imports
 ]
 
 [tool.ruff.lint.mccabe]
@@ -62,6 +63,9 @@ max-complexity = 8
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]   # allow assert in tests if you add "S" later
 "src/event_booking/adapters/orm/migrations/**" = ["E501", "RUF012"]   # generated code
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"src".msg = "Import from the installed package (event_booking…), never via src."
 
 # ---------- mypy ----------
 [tool.mypy]
