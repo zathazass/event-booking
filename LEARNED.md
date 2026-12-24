@@ -352,3 +352,34 @@ CREATE INDEX seat_free_lookup ON orm_seatmodel (event_id) INCLUDE (label, status
 VACUUM ANALYZE orm_seatmodel;
 DROP INDEX seat_free_lookup;
 ```
+
+## Day 11 (24-12-2026) — Service layer and unit of work
+
+1. Three layers, three questions: the domain (`Event`, `Seat`, `Booking`) decides what is allowed; the service (`BookingService`) carries out one use case; the result (`HoldResult`) is what the outside world gets back.
+2. A service is a coordinator with no rules: load → ask the domain → save → commit. An `if seat.status == ...` in the service means a rule has leaked out of the domain.
+3. Without a service, every entry point (DRF view, CLI, job) repeats load/save/transaction and one of them forgets a step; the Day 13 view becomes about 5 lines.
+4. `HoldResult` is a frozen dataclass of plain values (`tuple[str, ...]`, `Decimal`, `str`, `datetime`): callers can't change the aggregate, DRF can serialise it directly, and domain renames don't break the API.
+5. The repository keeps the database out of the domain; `HoldResult` keeps the domain out of the callers. Same idea, opposite direction.
+6. A frozen dataclass holding a `list` can still be changed from outside; use a `tuple`. A list never equals a tuple, so `== ("A3", "A4", "A5")` caught it.
+7. Build the result after the `with` block: it should only exist once commit succeeded; on failure the caller gets an exception.
+8. Unit of work = one transaction around one use case: everything is saved together or nothing is (BR-3).
+9. Two `unit_of_work.py` files on purpose: the port (`UnitOfWork` Protocol) lives in `service_layer/` because the service needs it; the adapter (`DjangoUnitOfWork`) lives in `adapters/` because it imports Django. The service never imports Django.
+10. Three implementations of one port: `UnitOfWork` → `DjangoUnitOfWork` (real) and `FakeUnitOfWork` (tests), matching `EventRepository` → `DjangoEventRepository` and `InMemoryEventRepository`.
+11. Protocol attributes are writable, so mypy requires the exact type (invariant): `events: EventRepository` rejected the fake's `InMemoryEventRepository`. A read-only `@property` is covariant and accepts subtypes.
+12. Type `__enter__` as `-> Self`: `with FakeUnitOfWork() as uow` then gives the fake's own type, not the Protocol.
+13. One mypy failure can show up as several conflicts: the `__enter__` conflict disappeared once `events` matched.
+14. Fake rules: `__enter__` must not commit (only the service may), `__exit__` rolls back only if not committed, and a rollback must not erase that a commit happened. `committed` and `rolled_back` are public so tests can read them.
+15. Django's `atomic` block does the real commit or rollback when it closes. Inside it, `transaction.commit()` and `transaction.rollback()` are forbidden; use `transaction.set_rollback(True)` to choose rollback.
+16. `DjangoUnitOfWork` keeps the `Atomic` object: enter it in `__enter__`, return `self` (not the atomic), and pass `exc_type, exc, tb` on in `__exit__` so an exception rolls back by itself.
+17. `commit()` in the Django adapter only sets a flag; the data is written when the atomic block closes.
+18. Three ways to end without saving: an exception (atomic rolls back by itself), leaving without `commit()` (our `set_rollback`, T11.3), and a failure halfway through saving (atomic undoes the earlier rows, T11.2).
+19. Mutation proof: deleting `set_rollback(True)` broke only T11.3; with an exception, atomic already rolls back. That's why T11.3 is its own test.
+20. T11.1 reads with a new unit of work and checks the reloaded event, never the local `event` object, which was never held.
+21. T11.2 fakes a database failure with `monkeypatch`: wrap `SeatModel.objects.update_or_create`, pass A3 and A4 to the real method, raise on A5. Seed before patching; `monkeypatch.undo()` before reading back.
+22. Under pytest-django's `db` fixture, our `atomic` is a savepoint inside the test transaction; the tests prove the savepoint is undone, not that a real `COMMIT` reached disk (that needs `django_db(transaction=True)`).
+23. A test with no assert always passes: the first T11.4 only looked up a seat and threw it away.
+24. T11.4 failure path: set up BOB's hold directly in the fake's repository, not through the service, or `committed` is already `True` for the wrong reason.
+25. Mutation results: deleting `commit()` failed only the T11.4 happy path (T11.5 still passed, it checks shape only); committing before `hold_seats` failed only the T11.4 failure path.
+26. A test written after the code may pass at once; then the mutation check is the proof it can fail.
+27. Open item: the `EventRepository` Protocol still lives in `adapters/`; the cleaner place is next to the domain or service layer. A later refactor.
+
