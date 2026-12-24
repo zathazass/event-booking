@@ -5,6 +5,6 @@ from tests.support.clock import FakeClock
 
 
 @pytest.fixture
-def repo(request: pytest.FixtureRequest, clock: FakeClock) -> EventRepository:
+def postgres_repo(request: pytest.FixtureRequest, clock: FakeClock) -> EventRepository:
     request.getfixturevalue("db")
     return DjangoEventRepository(clock)
