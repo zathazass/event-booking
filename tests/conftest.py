@@ -30,6 +30,7 @@ from tests.support.data import (
     VIP_PRICE,
     VIP_SEAT_LABELS,
 )
+from tests.support.fakes import FakeUnitOfWork
 from tests.support.types import EventFactory
 
 
@@ -115,3 +116,10 @@ def repo(request: pytest.FixtureRequest, clock: FakeClock) -> EventRepository:
         return InMemoryEventRepository()
     request.getfixturevalue("db")
     return DjangoEventRepository(clock)
+
+
+@pytest.fixture
+def uow(event: Event) -> FakeUnitOfWork:
+    fake = FakeUnitOfWork()
+    fake.events.add(event)
+    return fake
