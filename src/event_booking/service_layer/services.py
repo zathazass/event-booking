@@ -27,6 +27,9 @@ class SeatResult:
 @dataclass(frozen=True)
 class EventResult:
     id: UUID
+    name: str
+    venue: str
+    starts_at: datetime
 
 
 @dataclass(frozen=True)
@@ -79,12 +82,16 @@ class EventService:
         with self.uow:
             self.uow.events.add(event)
             self.uow.commit()
-        return EventResult(event.id)
+        return EventResult(event.id, event.name, event.venue, event.starts_at)
 
     def list_published(self) -> list[EventResult]:
         with self.uow:
             events = self.uow.events.list()
-        return [EventResult(event.id) for event in events if event.is_listed]
+        return [
+            EventResult(event.id, event.name, event.venue, event.starts_at)
+            for event in events
+            if event.is_listed
+        ]
 
 
 class BookingService:

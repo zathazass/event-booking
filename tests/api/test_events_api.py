@@ -1,6 +1,10 @@
 from uuid import uuid4
 
+import pytest
 from rest_framework.test import APIClient
+
+from event_booking.domain.event import Event
+from tests.support.data import EVENT_ID, EVENT_NAME, EVENT_VENUE
 
 
 def test_t12_5_unknown_event(api_client: APIClient) -> None:
@@ -46,3 +50,20 @@ def test_t12_6_create_draft_event(api_client: APIClient) -> None:
 
     seats = api_client.get(f"/events/{event_id}/seats").json()
     assert len(seats) == 10
+
+
+@pytest.mark.usefixtures("api_draft_event")
+def test_t12_1_list_events(api_client: APIClient, api_event: Event) -> None:
+    response = api_client.get("/events")
+
+    assert response.status_code == 200
+    # One equality: draft hidden, one row, right values, no leaked fields.
+    assert response.json() == [
+        {
+            "id": str(EVENT_ID),
+            "name": EVENT_NAME,
+            "venue": EVENT_VENUE,
+            # Postgres keeps the instant, not the zone: 20:00 IST comes back as UTC.
+            "starts_at": "2026-12-31T14:30:00Z",
+        }
+    ]
