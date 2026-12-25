@@ -84,7 +84,7 @@ class EventService:
     def list_published(self) -> list[EventResult]:
         with self.uow:
             events = self.uow.events.list()
-        return [EventResult(event.id) for event in events if not event.is_draft]
+        return [EventResult(event.id) for event in events if event.is_listed]
 
 
 class BookingService:

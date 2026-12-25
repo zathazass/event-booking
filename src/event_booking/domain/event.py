@@ -105,6 +105,12 @@ class Event:
         return self._status
 
     @property
+    def is_listed(self) -> bool:
+        # O-1, C-1: customers only see published events.
+        # Day 13 adds "sales open or coming soon" here, not in the service.
+        return self._status == EventStatus.PUBLISHED
+
+    @property
     def seats(self) -> dict[str, Seat]:
         return self._seats
 

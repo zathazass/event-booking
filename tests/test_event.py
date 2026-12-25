@@ -168,3 +168,17 @@ def test_publish_makes_event_visible(make_event: EventFactory) -> None:
     event = make_event()
     event.publish()
     assert event.is_draft is False
+
+
+def test_draft_event_is_not_listed(make_event: EventFactory) -> None:
+    event = make_event()
+
+    assert event.is_listed is False
+
+
+def test_published_event_is_listed(make_event: EventFactory) -> None:
+    event = make_event()
+
+    event.publish()
+
+    assert event.is_listed is True
